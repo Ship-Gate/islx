@@ -16,11 +16,19 @@ The playground executes the client-side compiler, Tier-1 Challenger, Behavioral 
 
 ## 2. Authorized Private Package Installation (GitHub Packages)
 
-Authorized teams install the ISLX CLI (`@ship-gate/islx`) and standalone MCP server (`@ship-gate/islx-mcp`) from the private `@ship-gate` scope on **GitHub Packages** (`https://npm.pkg.github.com`).
+The ISLX CLI and standalone MCP server are available as npm tarballs to authorized users through the [private 2.1 release](https://github.com/Ship-Gate/islx-core/releases/tag/islx-v2.1.0). GitHub Packages publication is pending. Request access through the waitlist on [islx.dev](https://islx.dev).
 
-> **Need access?** Request Early Access on **[https://islx.dev](https://islx.dev)**.
+### 2.1 Install from the private release
 
-### 2.1 Configure `.npmrc`
+Use Node.js 20.20.2 or later. Download the three package files and `SHA256SUMS.txt` to the same directory, then run:
+
+```bash
+shasum -a 256 -c SHA256SUMS.txt
+npm install -g --offline ./ship-gate-islx-2.1.0.tgz ./ship-gate-islx-mcp-2.1.0.tgz
+islx lsp --check
+```
+
+### 2.2 Install from GitHub Packages once available
 
 Add this registry mapping to your user `~/.npmrc`. Set `NODE_AUTH_TOKEN` in your shell to a GitHub personal access token (classic) with `read:packages` and a GitHub account authorized to read the packages.
 
@@ -29,20 +37,8 @@ Add this registry mapping to your user `~/.npmrc`. Set `NODE_AUTH_TOKEN` in your
 //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
 ```
 
-### 2.2 Install Globally
-
-Requires **Node.js >= 20.20.2** (ESM, zero third-party npm runtime dependencies):
-
 ```bash
 npm install -g @ship-gate/islx@2.1.0 @ship-gate/islx-mcp@2.1.0
-```
-
-Authorized users can also download both npm tarballs and the SHA-256 manifest from the [private 2.1 release](https://github.com/Ship-Gate/islx-core/releases/tag/islx-v2.1.0). Download the VSIX alongside the tarballs so the checksum command can verify all three files.
-
-```bash
-shasum -a 256 -c SHA256SUMS.txt
-npm install -g --offline ./ship-gate-islx-2.1.0.tgz ./ship-gate-islx-mcp-2.1.0.tgz
-islx lsp --check
 ```
 
 Optional host toolchains used by specific compilation/verification subcommands:
@@ -121,7 +117,7 @@ Available MCP tools (`8` total): `islx_absorb_legacy`, `islx_compile_decisions`,
 
 ## 4. CI Pull Request Gate (`islx-gate`)
 
-Run `islx gate` in CI to block unapproved normative changes, Challenger loopholes, Dual-SMT falsifications, or unsafe ERC-7201 storage slot reorderings on pull requests:
+Once GitHub Packages publication completes, run `islx gate` in CI to block unapproved normative changes, Challenger loopholes, Dual-SMT falsifications, or unsafe ERC-7201 storage slot reorderings on pull requests:
 
 ```yaml
 name: ISLX PR Gate
