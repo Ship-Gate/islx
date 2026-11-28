@@ -1,0 +1,127 @@
+{
+  "verifiableProvenance": {
+    "generator": "islx-transcript-meter/v1.0",
+    "timestamp": "2026-11-28T16:36:30.098Z",
+    "conversationId": "2a98747e-38b8-44d9-9ed3-9dcfa6c0d06a",
+    "sourceTranscriptSha256": "cbb8c4156360b95f09ad93e759102f2601b8e2a521e4bab0b8002de219006cc3",
+    "sourceTranscriptPath": "/Users/liquidgroove/.gemini/antigravity/brain/2a98747e-38b8-44d9-9ed3-9dcfa6c0d06a/.system_generated/logs/transcript.jsonl"
+  },
+  "summary": {
+    "turns": 1,
+    "totalToolCalls": 2,
+    "compileToolCalls": 0,
+    "uncachedInputTokens": 30421,
+    "cacheReadTokens": 0,
+    "outputTokens": 43368,
+    "totalTokens": 73789,
+    "wallClockMs": 0,
+    "models": [
+      "gemini-3.8-flash-high"
+    ],
+    "costUsd": 0.015292
+  },
+  "modelBreakdown": {
+    "gemini-3.8-flash-high": {
+      "turns": 1,
+      "inputTokens": 30421,
+      "cacheReadTokens": 0,
+      "outputTokens": 43368,
+      "totalTokens": 73789,
+      "costUsd": 0.015292,
+      "rates": {
+        "inputPer1M": 0.075,
+        "cacheReadPer1M": 0.01875,
+        "outputPer1M": 0.3
+      }
+    }
+  },
+  "compileInvocations": [],
+  "turns": [
+    {
+      "step_index": 3,
+      "created_at": "2026-11-28T16:09:21Z",
+      "model": "gemini-3.8-flash-high",
+      "input_tokens": 30421,
+      "cache_read_tokens": 0,
+      "output_tokens": 43368,
+      "tool_count": 2,
+      "tool_names": [
+        "post_message",
+        "swarm_wait"
+      ],
+      "compile_tool_calls": 0,
+      "cost_usd": 0.015292
+    }
+  ],
+  "pricingProvenance": {
+    "zeroSyntheticBounties": true,
+    "pricingBasis": "Published per-1M token API rates",
+    "rates": {
+      "gemini-4-hydrogen-high": {
+        "inputPer1M": 3,
+        "cacheReadPer1M": 0.3,
+        "outputPer1M": 15
+      },
+      "gemini-4-hydrogen-low": {
+        "inputPer1M": 1.5,
+        "cacheReadPer1M": 0.15,
+        "outputPer1M": 7.5
+      },
+      "gemini-4-carbon-high": {
+        "inputPer1M": 3,
+        "cacheReadPer1M": 0.3,
+        "outputPer1M": 15
+      },
+      "gemini-4-argon-high": {
+        "inputPer1M": 3,
+        "cacheReadPer1M": 0.3,
+        "outputPer1M": 15
+      },
+      "gemini-3.8-flash-high": {
+        "inputPer1M": 0.075,
+        "cacheReadPer1M": 0.01875,
+        "outputPer1M": 0.3
+      },
+      "gemini-3.8-flash-low": {
+        "inputPer1M": 0.075,
+        "cacheReadPer1M": 0.01875,
+        "outputPer1M": 0.3
+      },
+      "claude-sonnet-5-5-high": {
+        "inputPer1M": 3,
+        "cacheReadPer1M": 0.3,
+        "outputPer1M": 15
+      },
+      "claude-sonnet-5-5-low": {
+        "inputPer1M": 3,
+        "cacheReadPer1M": 0.3,
+        "outputPer1M": 15
+      },
+      "claude-opus-5-5-high": {
+        "inputPer1M": 15,
+        "cacheReadPer1M": 1.5,
+        "outputPer1M": 75
+      },
+      "claude-opus-5-5-low": {
+        "inputPer1M": 15,
+        "cacheReadPer1M": 1.5,
+        "outputPer1M": 75
+      },
+      "gpt-4o": {
+        "inputPer1M": 2.5,
+        "cacheReadPer1M": 1.25,
+        "outputPer1M": 10
+      },
+      "gpt-4o-mini": {
+        "inputPer1M": 0.15,
+        "cacheReadPer1M": 0.075,
+        "outputPer1M": 0.6
+      },
+      "default": {
+        "inputPer1M": 3,
+        "cacheReadPer1M": 0.3,
+        "outputPer1M": 15
+      }
+    }
+  }
+}

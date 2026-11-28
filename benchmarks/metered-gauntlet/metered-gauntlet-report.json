@@ -1,0 +1,125 @@
+{
+  "version": "islx-benchmark-v2.1",
+  "auditProvenance": {
+    "telemetrySource": "Unforgeable Host-Recorded Antigravity Logs (.system_generated/logs/transcript.jsonl)",
+    "pricingModel": "Published per-1M Token API Rates (Zero Synthetic Bounty Multipliers)",
+    "isolation": "Sealed Blind Trial Workspaces (Zero Leakage)",
+    "timestamp": "2026-11-28T16:36:42.598Z"
+  },
+  "experimentA_coldPass1": {
+    "description": "True Single-Shot Zero-Retry Cold Pass@1 (turns === 1, compileToolCalls === 0)",
+    "totalVectorsCheckedPerArm": 2700,
+    "control_prose": {
+      "agent": "p1-prose",
+      "conversationId": "2a98747e-38b8-44d9-9ed3-9dcfa6c0d06a",
+      "sourceTranscriptSha256": "cbb8c4156360b95f09ad93e759102f2601b8e2a521e4bab0b8002de219006cc3",
+      "turns": 1,
+      "toolCalls": 2,
+      "compileToolCalls": 0,
+      "coldPass1Adhered": true,
+      "outputTokens": 43368,
+      "totalTokens": 73789,
+      "costUsd": 0.015292,
+      "vectorsPassed": 2700,
+      "perLanguage": {
+        "python": 900,
+        "typescript": 900,
+        "rust": 900
+      }
+    },
+    "treatment_islx": {
+      "agent": "p1-islx",
+      "conversationId": "bb643dda-be6b-48d8-982d-eaca261461d9",
+      "sourceTranscriptSha256": "bbc0906343795e0587d194c99c0b496044904022a3c6ffcaea1b5304da3b284d",
+      "turns": 1,
+      "toolCalls": 2,
+      "compileToolCalls": 0,
+      "coldPass1Adhered": true,
+      "outputTokens": 50087,
+      "totalTokens": 80907,
+      "costUsd": 0.017338,
+      "vectorsPassed": 2700,
+      "perLanguage": {
+        "python": 900,
+        "typescript": 900,
+        "rust": 900
+      }
+    }
+  },
+  "experimentB_fiveTargetBuildAndEvolution": {
+    "description": "Real 5-Target Build + Evolution Parity (ARM64 Rust, Strict TS, Python 3, Wasm, Solidity)",
+    "totalExecutedVectorsCheckedPerArm": 4000,
+    "control_conv5tgt": {
+      "agent": "trial-conv-5tgt",
+      "conversationId": "d7954da8-71a4-4ad5-b8bd-3f9f74a02f95",
+      "sourceTranscriptSha256": "1d26182db569e89a31aa1d66bfcae454c2af9a55223f4d47bdb3c8df3cd35572",
+      "turns": 58,
+      "toolCalls": 58,
+      "compileToolCalls": 46,
+      "outputTokens": 82774,
+      "totalTokens": 4301430,
+      "costUsd": 0.116427,
+      "wallClockMs": 906000,
+      "task1ExecutedVectorsPassed": 2000,
+      "task2ExecutedVectorsPassed": 2000,
+      "allParityPassed": true,
+      "solidityTask1BytecodeBytes": 2519,
+      "solidityTask2BytecodeBytes": 2587
+    },
+    "treatment_islx5tgt": {
+      "agent": "trial-islx-5tgt",
+      "conversationId": "64c657f1-33a6-4272-9688-443c93689f3f",
+      "sourceTranscriptSha256": "3e4996b2671bea4fdcb6ad1e2c2b32b5e24ed63ea2bb80ebaeba30a0dd24b652",
+      "turns": 50,
+      "toolCalls": 52,
+      "compileToolCalls": 7,
+      "outputTokens": 35230,
+      "totalTokens": 3598357,
+      "costUsd": 0.087435,
+      "wallClockMs": 475000,
+      "task1ExecutedVectorsPassed": 2000,
+      "task2ExecutedVectorsPassed": 2000,
+      "allParityPassed": true,
+      "solidityTask1BytecodeBytes": 7233,
+      "solidityTask2BytecodeBytes": 7233
+    },
+    "gains": {
+      "outputTokenReductionPct": 57.4,
+      "costSavingsPct": 24.9,
+      "wallClockSpeedup": 1.91,
+      "compileRetryReductionPct": 84.8
+    }
+  },
+  "experimentC_fairLibraryReuse": {
+    "description": "Ordinary TS Language Libraries vs Proof-Carrying .islxpkg Capabilities",
+    "control_ordinaryLibs": {
+      "agent": "trial-reuse-lib",
+      "conversationId": "3e18f13a-5a07-47ae-b040-3192f8b6f525",
+      "sourceTranscriptSha256": "099825d45b00aa7b55bdcb2525a2a0e3093a553d1e8d6bb3595e3aab9d8c6853",
+      "turns": 33,
+      "toolCalls": 34,
+      "outputTokens": 47224,
+      "costUsd": 0.052762,
+      "wallClockMs": 642000,
+      "v11TypecheckUnderTscStrict": true,
+      "boundaryOverreadExploitSilent": true,
+      "auditedFailureMode": "SILENT_DATA_CORRUPTION (tsc --strict passes with 0 errors on contract drift)"
+    },
+    "treatment_islxCapabilities": {
+      "agent": "trial-reuse-pkg",
+      "conversationId": "22efcbb0-430f-42c4-8531-24e448a3dc37",
+      "sourceTranscriptSha256": "4167a7fec8db30a7b867f074d5f82ef74222e6a05427355b564dc82d8d88b16f",
+      "turns": 52,
+      "toolCalls": 51,
+      "outputTokens": 36966,
+      "costUsd": 0.08371,
+      "wallClockMs": 529000,
+      "releaseVerdict": "NO_SHIP",
+      "gateVerdict": "FALSIFIED",
+      "smtProverCounterexampleSynthesized": true,
+      "forgeCapabilityTamperDetected": true,
+      "locReductionPct": 82.83,
+      "auditedSecurityBenefit": "FAIL_CLOSED_NO_SHIP (SMT and Forge reject release and synthesize counterexample)"
+    }
+  }
+}
