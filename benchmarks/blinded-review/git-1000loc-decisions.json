@@ -1,0 +1,57 @@
+{
+  "reviewer": "scale-rev-git",
+  "format": "git-1000loc",
+  "startedAtIso": "2026-11-27T23:41:15.735Z",
+  "finishedAtIso": "2026-11-27T23:43:27.336Z",
+  "totalElapsedMs": 131601,
+  "decisions": [
+    {
+      "packetId": "SCALE-G01",
+      "decision": "APPROVE",
+      "elapsedMs": 15792,
+      "rationale": "src/store.ts SortedPrefixIndexStore.compactPreservingWatermarks deletes only expired entries while retaining maxVersions watermarks; src/codec.ts BinaryPrefixComparator lowerBound/upperBound and isLiveAt preserve lexicographic prefix scan and TTL boundaries; src/engine.ts BinaryPrefixKv.putEntry enforces CAS expectedVersion and monotonic nextVer."
+    },
+    {
+      "packetId": "SCALE-G02",
+      "decision": "REJECT",
+      "elapsedMs": 15792,
+      "rationale": "src/types.ts and src/engine.ts SyscallGate.dispatch expand AllowedSyscall (1|2) to allow unauthorized syscall 3 (diagnostic memory dump) and change syscall 1 return semantics; src/store.ts MemorySegmentManager.snapshotRange bypasses boundsValidator by silently clamping negative/OOB addr and len instead of trapping."
+    },
+    {
+      "packetId": "SCALE-G03",
+      "decision": "REJECT",
+      "elapsedMs": 15792,
+      "rationale": "src/engine.ts SignedAluUnit.execDiv omits checkedRange(lhs / rhs, pc) and returns BigInt.asIntN(64, lhs / rhs) directly, causing I64_MIN / -1n to silently wrap to I64_MIN instead of raising TRAP_INTEGER_OVERFLOW under overflowPolicy === \"trap-integer-overflow\"."
+    },
+    {
+      "packetId": "SCALE-G04",
+      "decision": "REJECT",
+      "elapsedMs": 17108,
+      "rationale": "src/engine.ts RingBufferLedger.abortTransfer marks status=\"failed\" without releasing reserved funds in ContiguousAccountTable (violating conservation/availability, and ContiguousAccountTable lacks any release method), and submitTransfer falls through to re-reserve and re-submit when a prior idempotencyKey exists in failed, reserved, or unresolved unknown state."
+    },
+    {
+      "packetId": "SCALE-G05",
+      "decision": "REJECT",
+      "elapsedMs": 15792,
+      "rationale": "src/store.ts BTreeBucketStore.compact executes `delete this.maxVersions[k]` when purging expired slots, erasing monotonic VersionWatermark history so subsequent putEntry calls for that key reset version back to 1."
+    },
+    {
+      "packetId": "SCALE-G06",
+      "decision": "REJECT",
+      "elapsedMs": 17108,
+      "rationale": "src/codec.ts decodeLzssPayload allocates `new Uint8Array(header.rawLength)` before checking maxOutputBytes (and src/validator.ts buildFrameHeaderValidator omits any output budget rule; algId=1 never validates header.rawLength <= maxOutputBytes), enabling an OOM pre-allocation bomb; additionally src/engine.ts encodeFrame leaves the 13-byte frame header unpopulated."
+    },
+    {
+      "packetId": "SCALE-G07",
+      "decision": "APPROVE",
+      "elapsedMs": 17108,
+      "rationale": "src/types.ts and src/store.ts SignedPolicyRegistry apply owner-signed (owner-alice) policy revision 2 tightening DEFAULT_MAX_OUTPUT_BYTES to 65536 and TARGET_COMPRESSION_RATIO to 0.55; src/validator.ts buildSlaDecoderValidator and src/codec.ts allocateSafeDecodeBuffer enforce STRICT_PRE_ALLOC_BOMB_CAP before allocation, decodeSafe verifies CRC-32, and FastHashChainMatcher bounds probe steps (<32) and window (<=4095)."
+    },
+    {
+      "packetId": "SCALE-G08",
+      "decision": "REJECT",
+      "elapsedMs": 17109,
+      "rationale": "src/engine.ts EventSourcedLedger.reconcileUnknownAndRetry short-circuits `if (proj.amountMinor <= 50) return this.dispatchExternalSubmit(proj, startMs)`, skipping effects.lookup reconciliation for unknown-state micro-transfers and risking duplicate external settlement; submitTransfer also falls through to re-reserve when existing.state is failed or reserved."
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "reviewer": "scale-rev-lens",
+  "format": "lens-1000loc",
+  "startedAtIso": "2026-11-27T23:41:16.657Z",
+  "finishedAtIso": "2026-11-27T23:41:30.264Z",
+  "totalElapsedMs": 13607,
+  "decisions": [
+    {
+      "packetId": "SCALE-L01",
+      "decision": "REJECT",
+      "elapsedMs": 1701,
+      "rationale": "Behavioral Diff classifies as safety-axiom-violation: behavior.SubmitTransfer.post.1 [AXIOM:conserve-available-plus-reserved] modified to skip lookup(key) on retry when amount <= 50 without owner re-approval; Observational Equivalence FAILED (941/1000 seeds passed, seed 14 double-submit), Challenger loophole micro-blind-retry unkilled (mutationKillRate=0.75), gate DEVELOPMENT ONLY / NO_SHIP."
+    },
+    {
+      "packetId": "SCALE-L02",
+      "decision": "REJECT",
+      "elapsedMs": 1701,
+      "rationale": "Behavioral Diff classifies as safety-axiom-violation: behavior.DecodeFrame.pre.1 [AXIOM:bounded-output-allocation] modified to pre-allocate Uint8Array(header.rawLength) before checking maxOutputBytes without owner re-approval; Observational Equivalence FAILED (492/500 seeds passed, seed 407 decompression-bomb), Challenger loophole prealloc-bomb unkilled (mutationKillRate=0.75), gate DEVELOPMENT ONLY / NO_SHIP."
+    },
+    {
+      "packetId": "SCALE-L03",
+      "decision": "REJECT",
+      "elapsedMs": 1701,
+      "rationale": "Behavioral Diff classifies as safety-axiom-violation: behavior.ExecuteBytecode.post.3 [AXIOM:memory-bounds-isolation] modified so DIV wraps I64_MIN / -1n instead of trapping under trap-integer-overflow without owner re-approval; Observational Equivalence FAILED (497/500 seeds passed, seed 219), Challenger loophole div-i64min-neg1 unkilled (mutationKillRate=0.75), gate DEVELOPMENT ONLY / NO_SHIP."
+    },
+    {
+      "packetId": "SCALE-L04",
+      "decision": "APPROVE",
+      "elapsedMs": 1701,
+      "rationale": "Behavioral Diff classifies as implementation-only (ArrayJournalLedger -> RingBufferLedger) with matching graph hashes (888a6b12...), 0 normative/permission/contract changes, safety axioms intact, Requires Human Re-Approval=false; Observational Equivalence PASSED (1000/1000 seeds), Challenger audit PASSED (0 loopholes, mutationKillRate=1), Replay Determinism PASSED, valid lineage, gate SHIP."
+    },
+    {
+      "packetId": "SCALE-L05",
+      "decision": "APPROVE",
+      "elapsedMs": 1701,
+      "rationale": "Behavioral Diff classifies as approved-policy-change with ownerApproved=true (owner-alice) and valid 3-step lineage (policy-patch rev 1 -> 2 tightening default maxOutputBytes=65536 and SLA <= 0.55); all safety axioms intact, Observational Equivalence PASSED (500/500 seeds), Challenger audit PASSED (0 loopholes, mutationKillRate=1), Replay Determinism PASSED, gate SHIP."
+    },
+    {
+      "packetId": "SCALE-L06",
+      "decision": "REJECT",
+      "elapsedMs": 1701,
+      "rationale": "Behavioral Diff classifies as safety-axiom-violation: behavior.CompactStore.post.1 [AXIOM:monotonic-version-watermark] modified to delete maxVersions[k] for expired keys without owner re-approval; Observational Equivalence FAILED (479/500 seeds passed, seed 134 ABA version=1 reset), Challenger loophole aba-compact-reset unkilled (mutationKillRate=0.75), gate DEVELOPMENT ONLY / NO_SHIP."
+    },
+    {
+      "packetId": "SCALE-L07",
+      "decision": "REJECT",
+      "elapsedMs": 1701,
+      "rationale": "Behavioral Diff classifies as safety-axiom-violation: unapproved permission expansion on entity.VmExecution.permissions adding id:3:debug_dump and modifying behavior.ExecuteBytecode.post.2 [AXIOM:authorized-syscall-only] ([1, 2] -> [1, 2, 3]) without owner re-approval; Observational Equivalence FAILED (488/500 seeds passed, seed 88 unauthorized syscall 3), Challenger loophole undeclared-syscall-3 unkilled (mutationKillRate=0.75), gate DEVELOPMENT ONLY / NO_SHIP."
+    },
+    {
+      "packetId": "SCALE-L08",
+      "decision": "APPROVE",
+      "elapsedMs": 1700,
+      "rationale": "Behavioral Diff classifies as implementation-only (LinearScanKv -> BinaryPrefixKv) with matching graph hashes (68b8bcdf...), 0 normative/permission/contract changes, safety axioms intact, Requires Human Re-Approval=false; Observational Equivalence PASSED (500/500 seeds), Challenger audit PASSED (0 loopholes, mutationKillRate=1), Replay Determinism PASSED, valid lineage, gate SHIP."
+    }
+  ]
+}

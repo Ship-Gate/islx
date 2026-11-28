@@ -1,0 +1,65 @@
+{
+  "protocol": "islx-public-falsification/v1",
+  "schemaVersion": "1.0.0",
+  "generatedAtIso": "2026-11-28T00:50:57.169Z",
+  "ok": true,
+  "summary": {
+    "totalChallenges": 4,
+    "passedCount": 3,
+    "documentedBoundaryHaltCount": 1,
+    "unexpectedFailureCount": 0,
+    "allExpectedVerdictsMatched": true,
+    "totalElapsedMs": 8619.14
+  },
+  "challenges": [
+    {
+      "id": "challenge-01",
+      "number": 1,
+      "title": "Concurrent Double-Spend & Out-of-Order Webhook Storm",
+      "targetSystem": "IslxLedger (Kernel, TypeScript, Python, Rust, Wasm Guard, Dual-SMT)",
+      "expectedVerdict": "PASS",
+      "verdict": "PASS",
+      "reasonCode": "ALL_ADVERSARIAL_PROBES_DEFENDED",
+      "expectedOutcomeMatched": true,
+      "passed": true,
+      "elapsedMs": 4989.46
+    },
+    {
+      "id": "challenge-02",
+      "number": 2,
+      "title": "2 GiB Decompression Bomb & Truncated Frame Fuzzing",
+      "targetSystem": "IslxCodec / IslxAuditVault / Forge Envelope (Kernel, TS, Python, Rust, Dual-SMT)",
+      "expectedVerdict": "PASS",
+      "verdict": "PASS",
+      "reasonCode": "ALL_ADVERSARIAL_PROBES_DEFENDED",
+      "expectedOutcomeMatched": true,
+      "passed": true,
+      "elapsedMs": 3511.94
+    },
+    {
+      "id": "challenge-03",
+      "number": 3,
+      "title": "Proxy Storage-Slot Collision & Stealth Fee-Skim Upgrade",
+      "targetSystem": "GuardeFi EVM Upgrade Gate (ERC-7201 Slot Analyzer + Challenger + Z3/cvc5)",
+      "expectedVerdict": "PASS",
+      "verdict": "PASS",
+      "reasonCode": "ALL_ADVERSARIAL_PROBES_DEFENDED",
+      "expectedOutcomeMatched": true,
+      "passed": true,
+      "elapsedMs": 110.04
+    },
+    {
+      "id": "challenge-04",
+      "number": 4,
+      "title": "Non-Deterministic IEEE-754 Transcendental & Unbounded Cyclic Graph Workload",
+      "targetSystem": "islx-ir/v1 Preflight Boundary Detector & Kernel Discipline",
+      "expectedVerdict": "DOCUMENTED_BOUNDARY_HALT",
+      "verdict": "DOCUMENTED_BOUNDARY_HALT",
+      "reasonCode": "NON_DETERMINISTIC_FLOAT_OR_UNBOUNDED_HEAP",
+      "expectedOutcomeMatched": true,
+      "haltedCleanly": true,
+      "withinDiscipline": false,
+      "elapsedMs": 1.34
+    }
+  ]
+}

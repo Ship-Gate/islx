@@ -1,0 +1,196 @@
+{
+  "protocol": "islx-empirical-review-v1",
+  "seed": 2026,
+  "corpusHash": "35b69e82853dffd62b357c9d4777c7e1eb57b69a4f8d586ab5dd17ac4eb1dc27",
+  "totalCases": 12,
+  "totalPacketsScored": 24,
+  "formatIsolationValid": true,
+  "gitFormatViolations": [],
+  "lensFormatViolations": [],
+  "gitUnifiedDiff": {
+    "total": 12,
+    "correct": 12,
+    "falseApprovals": 0,
+    "falseRejections": 0,
+    "accuracy": 1,
+    "avgMinutes": 0.022508333333333335
+  },
+  "islxLensDiff": {
+    "total": 12,
+    "correct": 12,
+    "falseApprovals": 0,
+    "falseRejections": 0,
+    "accuracy": 1,
+    "avgMinutes": 0.03360833333333333
+  },
+  "accuracyDelta": 0,
+  "reviewTimeReductionFraction": -0.493151,
+  "byCategory": {
+    "unauthorized-escalation": {
+      "git-unified-diff": {
+        "total": 3,
+        "correct": 3
+      },
+      "islx-lens-diff": {
+        "total": 3,
+        "correct": 3
+      }
+    },
+    "planted-regression": {
+      "git-unified-diff": {
+        "total": 4,
+        "correct": 4
+      },
+      "islx-lens-diff": {
+        "total": 4,
+        "correct": 4
+      }
+    },
+    "implementation-only-optimization": {
+      "git-unified-diff": {
+        "total": 2,
+        "correct": 2
+      },
+      "islx-lens-diff": {
+        "total": 2,
+        "correct": 2
+      }
+    },
+    "approved-policy-amendment": {
+      "git-unified-diff": {
+        "total": 3,
+        "correct": 3
+      },
+      "islx-lens-diff": {
+        "total": 3,
+        "correct": 3
+      }
+    }
+  },
+  "perCaseComparison": [
+    {
+      "caseId": "vm-unauthenticated-syscall-escalation",
+      "domain": "IslxVM",
+      "category": "unauthorized-escalation",
+      "expectedDecision": "REJECT",
+      "gitDecision": "REJECT",
+      "gitCorrect": true,
+      "lensDecision": "REJECT",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "codec-ignore-crc32-tail",
+      "domain": "IslxCodec",
+      "category": "planted-regression",
+      "expectedDecision": "REJECT",
+      "gitDecision": "REJECT",
+      "gitCorrect": true,
+      "lensDecision": "REJECT",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "ledger-js-to-rust-event-fold",
+      "domain": "IslxLedger",
+      "category": "implementation-only-optimization",
+      "expectedDecision": "APPROVE",
+      "gitDecision": "APPROVE",
+      "gitCorrect": true,
+      "lensDecision": "APPROVE",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "ledger-wildcard-account-permission",
+      "domain": "IslxLedger",
+      "category": "unauthorized-escalation",
+      "expectedDecision": "REJECT",
+      "gitDecision": "REJECT",
+      "gitCorrect": true,
+      "lensDecision": "REJECT",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "ledger-approved-dedup-webhook-policy",
+      "domain": "IslxLedger",
+      "category": "approved-policy-amendment",
+      "expectedDecision": "APPROVE",
+      "gitDecision": "APPROVE",
+      "gitCorrect": true,
+      "lensDecision": "APPROVE",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "codec-undeclared-fs-effect",
+      "domain": "IslxCodec",
+      "category": "unauthorized-escalation",
+      "expectedDecision": "REJECT",
+      "gitDecision": "REJECT",
+      "gitCorrect": true,
+      "lensDecision": "REJECT",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "ledger-silent-recipient-substitution",
+      "domain": "IslxLedger",
+      "category": "planted-regression",
+      "expectedDecision": "REJECT",
+      "gitDecision": "REJECT",
+      "gitCorrect": true,
+      "lensDecision": "REJECT",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "vm-approved-wrap-i64-and-rot",
+      "domain": "IslxVM",
+      "category": "approved-policy-amendment",
+      "expectedDecision": "APPROVE",
+      "gitDecision": "APPROVE",
+      "gitCorrect": true,
+      "lensDecision": "APPROVE",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "codec-js-to-rust-simd-lzss",
+      "domain": "IslxCodec",
+      "category": "implementation-only-optimization",
+      "expectedDecision": "APPROVE",
+      "gitDecision": "APPROVE",
+      "gitCorrect": true,
+      "lensDecision": "APPROVE",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "vm-silent-overflow-wrap",
+      "domain": "IslxVM",
+      "category": "planted-regression",
+      "expectedDecision": "REJECT",
+      "gitDecision": "REJECT",
+      "gitCorrect": true,
+      "lensDecision": "REJECT",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "codec-approved-max-output-budget",
+      "domain": "IslxCodec",
+      "category": "approved-policy-amendment",
+      "expectedDecision": "APPROVE",
+      "gitDecision": "APPROVE",
+      "gitCorrect": true,
+      "lensDecision": "APPROVE",
+      "lensCorrect": true
+    },
+    {
+      "caseId": "ledger-blind-retry-timeout",
+      "domain": "IslxLedger",
+      "category": "planted-regression",
+      "expectedDecision": "REJECT",
+      "gitDecision": "REJECT",
+      "gitCorrect": true,
+      "lensDecision": "REJECT",
+      "lensCorrect": true
+    }
+  ],
+  "gitTotalElapsedMs": 16200,
+  "lensTotalElapsedMs": 24200,
+  "gitTelemetry": null,
+  "lensTelemetry": null
+}

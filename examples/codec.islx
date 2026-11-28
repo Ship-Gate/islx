@@ -1,0 +1,347 @@
+domain IslxCodec {
+  version: "1.0.0"
+
+  entity FrameEnvelope {
+    magic: String
+    algId: Int
+    rawLength: Int
+    crc32: Int
+    payloadBytes: Int
+    framedBytes: Int
+    status: String
+
+    invariants {
+      magic == "ISX1"
+      algId >= 0
+      rawLength >= 0
+      crc32 >= 0
+      payloadBytes >= 0
+      framedBytes >= 13
+    }
+
+    lifecycle {
+      raw -> encoded
+      encoded -> verified
+      verified -> decoded
+      encoded -> rejected
+    }
+  }
+
+  entity CodecBuffer {
+    rawBytes: Int
+    framedBytes: Int
+    crc32: Int
+    compressionRatioMilli: Int
+    status: String
+    code: String
+
+    invariants {
+      rawBytes >= 0
+      framedBytes >= 0
+      crc32 >= 0
+    }
+  }
+
+  behavior EncodeFrame [effects: "pure-byte-transform"] {
+    description: "Encode raw bytes into a self-contained ISX1 lossless compressed frame with header magic, algorithm id, big-endian u32 rawLength, big-endian u32 IEEE 802.3 CRC32, and compressed payload."
+
+    input {
+      dataBase64: String
+    }
+
+    output {
+      success: CodecBuffer
+    }
+
+    preconditions {
+      input.dataBase64 != null
+    }
+
+    postconditions {
+      success implies {
+        result.status == "encoded"
+        result.rawBytes >= 0
+        result.framedBytes == result.payloadBytes + 13
+        result.crc32 >= 0
+      }
+    }
+
+    invariants {
+      all(FrameEnvelope, f => f.magic == "ISX1" and f.rawLength >= 0 and f.crc32 >= 0)
+    }
+  }
+
+  behavior DecodeFrame [effects: "pure-byte-transform, untrusted-frame-parse"] {
+    description: "Verify ISX1 header magic, enforce maxOutputBytes budget before allocating uncompressed output, decode payload losslessly, and verify rawLength and IEEE 802.3 CRC32 before returning bytes."
+
+    input {
+      frameBase64: String
+      maxOutputBytes: Int
+    }
+
+    output {
+      success: CodecBuffer
+    }
+
+    preconditions {
+      input.frameBase64 != null
+      input.maxOutputBytes >= 0
+      envelope.magic == "ISX1"
+      envelope.rawLength <= input.maxOutputBytes
+    }
+
+    postconditions {
+      success implies {
+        result.status == "decoded"
+        result.rawBytes >= 0
+        result.rawBytes <= input.maxOutputBytes
+        result.rawBytes == envelope.rawLength
+        result.crc32 == envelope.crc32
+        result.dataBase64 == old(original.dataBase64)
+      }
+    }
+
+    invariants {
+      all(FrameEnvelope, f => f.rawLength <= input.maxOutputBytes and f.magic == "ISX1")
+      all(CodecBuffer, b => b.rawBytes >= 0)
+    }
+  }
+
+  invariants CodecIntegrity {
+    all(FrameEnvelope, f => f.magic == "ISX1" and f.rawLength >= 0 and f.crc32 >= 0)
+    all(CodecBuffer, b => b.rawBytes >= 0 and b.framedBytes >= 0)
+  }
+}
+
+implementation {
+  fn compress_lzss(raw, rawLen) {
+    let mut head1 = [];
+    let mut head2 = [];
+    let mut hi = 0;
+    while (hi < 4096) {
+      push(head1, -1);
+      push(head2, -1);
+      hi = hi + 1;
+    }
+
+    let mut out = bytes_empty();
+    let mut pos = 0;
+    while (pos < rawLen) {
+      let flagPos = bytes_len(out);
+      bytes_push(out, 0);
+      let mut flags = 0;
+      let mut bitIdx = 0;
+      while (bitIdx < 8 && pos < rawLen) {
+        let mut bestLen = 0;
+        let mut bestOff = 0;
+        if (pos + 3 <= rawLen) {
+          let b0 = bytes_get(raw, pos);
+          let b1 = bytes_get(raw, pos + 1);
+          let b2 = bytes_get(raw, pos + 2);
+          let h = ((b0 * 131 + b1) * 131 + b2) & 4095;
+          let c1 = head1[h];
+          let c2 = head2[h];
+          head2[h] = c1;
+          head1[h] = pos;
+          let rem = rawLen - pos;
+          let maxM = rem < 18 ? rem : 18;
+          if (c1 >= 0 && pos - c1 <= 4096) {
+            let mut m = 0;
+            while (m < maxM && bytes_get(raw, c1 + m) === bytes_get(raw, pos + m)) {
+              m = m + 1;
+            }
+            if (m >= 3) {
+              bestLen = m;
+              bestOff = pos - c1;
+            }
+          }
+          if (c2 >= 0 && pos - c2 <= 4096 && bestLen < maxM) {
+            let mut m2 = 0;
+            while (m2 < maxM && bytes_get(raw, c2 + m2) === bytes_get(raw, pos + m2)) {
+              m2 = m2 + 1;
+            }
+            if (m2 >= 3 && m2 > bestLen) {
+              bestLen = m2;
+              bestOff = pos - c2;
+            }
+          }
+          if (pos >= 1 && bestLen < maxM) {
+            let c3 = pos - 1;
+            let mut m3 = 0;
+            while (m3 < maxM && bytes_get(raw, c3 + m3) === bytes_get(raw, pos + m3)) {
+              m3 = m3 + 1;
+            }
+            if (m3 >= 3 && m3 > bestLen) {
+              bestLen = m3;
+              bestOff = 1;
+            }
+          }
+        }
+        if (bestLen >= 3) {
+          flags = flags | (1 << bitIdx);
+          let token = ((bestOff - 1) << 4) | (bestLen - 3);
+          bytes_push(out, (token >> 8) & 255);
+          bytes_push(out, token & 255);
+          if (pos + 4 <= rawLen) {
+            let nh = ((bytes_get(raw, pos + 1) * 131 + bytes_get(raw, pos + 2)) * 131 + bytes_get(raw, pos + 3)) & 4095;
+            head2[nh] = head1[nh];
+            head1[nh] = pos + 1;
+          }
+          pos = pos + bestLen;
+        } else {
+          bytes_push(out, bytes_get(raw, pos));
+          pos = pos + 1;
+        }
+        bitIdx = bitIdx + 1;
+      }
+      bytes_set(out, flagPos, flags);
+    }
+    return out;
+  }
+
+  export fn encode(params) {
+    if (!is_obj(params) || !has_key(params, "dataBase64") || !is_str(params.dataBase64)) {
+      return { ok: false, status: "rejected", code: "corrupt-frame" };
+    }
+    let rawRes = bytes_from_b64(params.dataBase64);
+    if (!rawRes.ok) {
+      return { ok: false, status: "rejected", code: "corrupt-frame" };
+    }
+    let raw = rawRes.data;
+    let rawLen = bytes_len(raw);
+    let crc = crc32_ieee(raw);
+
+    let mut algId = 0;
+    let mut payload = raw;
+    if (rawLen >= 4) {
+      let compressed = compress_lzss(raw, rawLen);
+      if (bytes_len(compressed) < rawLen) {
+        algId = 1;
+        payload = compressed;
+      }
+    }
+
+    let mut hdr = bytes_new(13);
+    bytes_set(hdr, 0, 73);
+    bytes_set(hdr, 1, 83);
+    bytes_set(hdr, 2, 88);
+    bytes_set(hdr, 3, 49);
+    bytes_set(hdr, 4, algId);
+    bytes_write_u32_be(hdr, 5, rawLen);
+    bytes_write_u32_be(hdr, 9, crc);
+
+    let frame = bytes_concat(hdr, payload);
+    return {
+      ok: true,
+      status: "encoded",
+      frameBase64: bytes_to_b64(frame),
+      rawBytes: rawLen,
+      framedBytes: bytes_len(frame),
+      crc32: crc
+    };
+  }
+
+  export fn decode(params) {
+    if (!is_obj(params) || !has_key(params, "frameBase64") || !is_str(params.frameBase64)) {
+      return { ok: false, status: "rejected", code: "corrupt-frame" };
+    }
+    let frameRes = bytes_from_b64(params.frameBase64);
+    if (!frameRes.ok) {
+      return { ok: false, status: "rejected", code: "corrupt-frame" };
+    }
+    let frame = frameRes.data;
+    let frameLen = bytes_len(frame);
+    if (frameLen < 13) {
+      return { ok: false, status: "rejected", code: "corrupt-frame" };
+    }
+    if (bytes_ascii(frame, 0, 4) !== "ISX1") {
+      return { ok: false, status: "rejected", code: "corrupt-frame" };
+    }
+
+    let algId = bytes_get(frame, 4);
+    let rawLength = bytes_u32_be(frame, 5);
+    let expectedCrc = bytes_u32_be(frame, 9);
+
+    let mut maxOut = 1048576;
+    if (has_key(params, "maxOutputBytes") && params.maxOutputBytes !== null) {
+      maxOut = to_int(params.maxOutputBytes);
+    }
+    if (maxOut < 0 || rawLength > maxOut) {
+      return { ok: false, status: "rejected", code: "output-budget-exceeded" };
+    }
+
+    let mut out = bytes_empty();
+    if (algId === 0) {
+      if (frameLen - 13 !== rawLength) {
+        return { ok: false, status: "rejected", code: "corrupt-frame" };
+      }
+      out = bytes_slice(frame, 13, frameLen);
+    } else if (algId === 1) {
+      let mut pos = 13;
+      let mut outLen = 0;
+      while (outLen < rawLength) {
+        if (pos >= frameLen) {
+          return { ok: false, status: "rejected", code: "corrupt-frame" };
+        }
+        let flags = bytes_get(frame, pos);
+        pos = pos + 1;
+        let mut bitIdx = 0;
+        while (bitIdx < 8 && outLen < rawLength) {
+          let bit = (flags >> bitIdx) & 1;
+          if (bit === 0) {
+            if (pos >= frameLen) {
+              return { ok: false, status: "rejected", code: "corrupt-frame" };
+            }
+            if (outLen + 1 > maxOut) {
+              return { ok: false, status: "rejected", code: "output-budget-exceeded" };
+            }
+            bytes_push(out, bytes_get(frame, pos));
+            pos = pos + 1;
+            outLen = outLen + 1;
+          } else {
+            if (pos + 2 > frameLen) {
+              return { ok: false, status: "rejected", code: "corrupt-frame" };
+            }
+            let token = bytes_u16_be(frame, pos);
+            pos = pos + 2;
+            let offset = ((token >> 4) & 4095) + 1;
+            let matchLen = (token & 15) + 3;
+            if (offset > outLen) {
+              return { ok: false, status: "rejected", code: "corrupt-frame" };
+            }
+            if (outLen + matchLen > maxOut) {
+              return { ok: false, status: "rejected", code: "output-budget-exceeded" };
+            }
+            if (outLen + matchLen > rawLength) {
+              return { ok: false, status: "rejected", code: "corrupt-frame" };
+            }
+            let mut k = 0;
+            while (k < matchLen) {
+              let b = bytes_get(out, outLen - offset);
+              bytes_push(out, b);
+              outLen = outLen + 1;
+              k = k + 1;
+            }
+          }
+          bitIdx = bitIdx + 1;
+        }
+      }
+      if (pos !== frameLen) {
+        return { ok: false, status: "rejected", code: "corrupt-frame" };
+      }
+    } else {
+      return { ok: false, status: "rejected", code: "corrupt-frame" };
+    }
+
+    let actualCrc = crc32_ieee(out);
+    if (actualCrc !== expectedCrc) {
+      return { ok: false, status: "rejected", code: "checksum-mismatch" };
+    }
+    return {
+      ok: true,
+      status: "decoded",
+      dataBase64: bytes_to_b64(out),
+      rawBytes: rawLength
+    };
+  }
+}

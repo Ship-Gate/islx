@@ -1,0 +1,11 @@
+{
+  "name": "islx-benchmarks",
+  "version": "2.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node scripts/verify-benchmarks.mjs",
+    "verify": "node scripts/verify-benchmarks.mjs"
+  }
+}

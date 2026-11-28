@@ -1,0 +1,111 @@
+{
+  "protocol": "islx-forge-wasm-v1",
+  "measuredAt": "2026-11-27T18:42:31.006Z",
+  "wasm": {
+    "valid": true,
+    "binaryBytes": 1394,
+    "compileMs": 2.78,
+    "exportedFunctions": [
+      "memory",
+      "fib_iter",
+      "fact_rec",
+      "crc32_mem",
+      "sieve_primes",
+      "quicksort_i64",
+      "mem_write8",
+      "mem_read8",
+      "mem_write64",
+      "mem_read64",
+      "fill_pattern_bytes",
+      "fill_i64_array",
+      "verify_sorted_i64",
+      "checksum_i64_array"
+    ],
+    "kernelParity": true,
+    "results": {
+      "fib_iter_92": {
+        "wasm": "7540113804746346429",
+        "kernel": "7540113804746346429"
+      },
+      "fact_rec_20": {
+        "wasm": "2432902008176640000",
+        "kernel": "2432902008176640000"
+      },
+      "crc32_mem_9": {
+        "wasm": "3421780262",
+        "kernel": "3421780262"
+      },
+      "sieve_primes_1000": {
+        "wasm": "168",
+        "kernel": "168"
+      },
+      "quicksort_40_sorted": {
+        "wasm": "1",
+        "kernel": "1"
+      }
+    }
+  },
+  "forge": {
+    "registeredCapabilities": [
+      {
+        "capId": "islx/codec",
+        "version": "1.0.0",
+        "envelopeSha256": "c8c272ff71a8764aa4f4b4831499010c05b92979fbb634af8084a7683b0e22e0",
+        "graphHash": "2088b8afbdef7274496b2fea18b4ac1ecf6c2ed65457370c9f468024567f5970"
+      },
+      {
+        "capId": "islx/merkle-seal",
+        "version": "1.0.0",
+        "envelopeSha256": "82e720e7c119391a31c2bcb12f4bb8239dde889cf6e5da51ce09a3d8f2f39bd5",
+        "graphHash": "97a2e93847f6f04f04c559a77d21c80432c6507f66ca18cda75ce22a9720f63c"
+      }
+    ],
+    "auditVaultLinked": true,
+    "auditVaultChallengerPassed": true,
+    "compoundingReuse": {
+      "domain": "IslxAuditVault",
+      "reusedCapabilities": [
+        "islx/codec@1.0.0",
+        "islx/merkle-seal@1.0.0"
+      ],
+      "composed": {
+        "totalLines": 120,
+        "loc": 108,
+        "implLoc": 71,
+        "chars": 5075,
+        "tokens": 1247,
+        "implTokens": 1046
+      },
+      "monolithic": {
+        "totalLines": 700,
+        "loc": 629,
+        "implLoc": 417,
+        "chars": 21629,
+        "tokens": 4618,
+        "implTokens": 3748,
+        "breakdown": {
+          "vaultLoc": 108,
+          "codecLoc": 318,
+          "merkleLoc": 203
+        }
+      },
+      "savings": {
+        "locReduction": 521,
+        "locReductionPct": 82.83,
+        "implLocReduction": 346,
+        "implLocReductionPct": 82.97,
+        "tokenReduction": 3371,
+        "tokenReductionPct": 73,
+        "implTokenReduction": 2702,
+        "implTokenReductionPct": 72.09,
+        "reuseMultiplier": 3.7
+      },
+      "composedLoc": 108,
+      "monolithicLoc": 629,
+      "locReductionPct": 82.83,
+      "composedTokens": 1247,
+      "monolithicTokens": 4618,
+      "tokenReductionPct": 73
+    }
+  }
+}

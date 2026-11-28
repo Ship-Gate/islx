@@ -1,0 +1,799 @@
+{
+  "protocol": "islx-milestone-0.4-yield-study-v1",
+  "honestScopeDisclosure": "Arm C source sizes, deterministic compile CPU ms, verification CPU ms, 0-LLM-token multi-target compilation, and 4-runtime patch execution are directly measured; Arm A/B/D token/human rows represent protocol-anchored analytical baselines grounded in measured 3-codebase file sizes.",
+  "measurements": {
+    "islxSingleSource": {
+      "vm": {
+        "bytes": 22696,
+        "lines": 642,
+        "approxBpeTokens": 5674,
+        "lexicalTokens": 4982
+      },
+      "codec": {
+        "bytes": 10199,
+        "lines": 352,
+        "approxBpeTokens": 2550,
+        "lexicalTokens": 2075
+      },
+      "total": {
+        "bytes": 32895,
+        "lines": 994,
+        "approxBpeTokens": 8224,
+        "lexicalTokens": 7057
+      }
+    },
+    "threeSeparateCodebases": {
+      "vmSourceKind": "cleanroom-standalone-sources",
+      "vm": {
+        "bytes": 96811,
+        "lines": 3004,
+        "approxBpeTokens": 24205,
+        "lexicalTokens": 10329
+      },
+      "codec": {
+        "bytes": 60625,
+        "lines": 1930,
+        "approxBpeTokens": 15158,
+        "lexicalTokens": 7073
+      },
+      "total": {
+        "bytes": 157436,
+        "lines": 4934,
+        "approxBpeTokens": 39363,
+        "lexicalTokens": 17402
+      }
+    },
+    "compilerGeneratedBundleMetrics": {
+      "bytes": 334696,
+      "lines": 5173,
+      "approxBpeTokens": 83675,
+      "lexicalTokens": 31414
+    },
+    "sourceReductionRatio": 0.2089,
+    "armCInitial": {
+      "compileCpuMs": 6623,
+      "verifyCpuMs": 7551,
+      "llmTargetCodegenTokens": 0,
+      "wireInteropDefects": 0,
+      "vmPassed": true,
+      "codecInteropPairsPassed": 16,
+      "accepted": true
+    },
+    "armCEvolutionPatch": {
+      "patchDescription": "signed-overflow-policy: trap-integer-overflow -> wrap-i64 + opcode 0x05 ROT",
+      "singleIslxDelta": {
+        "bytes": 416,
+        "lines": 10,
+        "approxBpeTokens": 104,
+        "lexicalTokens": 111
+      },
+      "equivalentThreeCodebaseDelta": {
+        "lines": 30,
+        "approxBpeTokens": 312
+      },
+      "compileCpuMs": 4209,
+      "verifyCpuMs": 353,
+      "llmTargetCodegenTokens": 0,
+      "accepted": true,
+      "outputs": {
+        "kernel": {
+          "ok": true,
+          "status": "halted",
+          "exitValue": "-9223372036854775778",
+          "fuelUsed": 10,
+          "memoryPrefixBase64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+          "syscalls": 0
+        },
+        "rust": {
+          "exitValue": "-9223372036854775778",
+          "fuelUsed": 10,
+          "memoryPrefixBase64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+          "ok": true,
+          "status": "halted",
+          "syscalls": 0
+        },
+        "typescript": {
+          "ok": true,
+          "status": "halted",
+          "exitValue": "-9223372036854775778",
+          "fuelUsed": 10,
+          "memoryPrefixBase64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+          "syscalls": 0
+        },
+        "python": {
+          "ok": true,
+          "status": "halted",
+          "exitValue": "-9223372036854775778",
+          "fuelUsed": 10,
+          "memoryPrefixBase64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+          "syscalls": 0
+        }
+      }
+    }
+  },
+  "vcySummary": {
+    "protocolVersion": "xyqos-vcy-v1",
+    "costModel": {
+      "currency": "USD",
+      "version": "xyqos-vcy-v1",
+      "inputTokenUsdPer1M": 3,
+      "cachedInputTokenUsdPer1M": 0.3,
+      "outputTokenUsdPer1M": 15,
+      "reasoningTokenUsdPer1M": 15,
+      "verifierCpuUsdPerHour": 0.12,
+      "humanUsdPerHour": 120
+    },
+    "totalRuns": 8,
+    "overallAcceptedRuns": 5,
+    "overallFailureRate": 0.375,
+    "overallAggregateVcy": 10.631275,
+    "byArm": {
+      "Arm A": {
+        "arm": "Arm A",
+        "totalRuns": 2,
+        "acceptedRuns": 1,
+        "failedRuns": 1,
+        "cappedRuns": 0,
+        "acceptanceRate": 0.5,
+        "failureRate": 0.5,
+        "survivorshipBiasFree": true,
+        "totalPredeclaredValueUsd": 1500,
+        "totalAcceptedValueUsd": 500,
+        "totalEndToEndCostUsd": 151.785662,
+        "aggregateVcy": 3.294119,
+        "runVcyStats": {
+          "mean": 4.14936,
+          "median": 4.14936,
+          "min": 0,
+          "max": 8.29872,
+          "stdDev": 5.868081,
+          "ci95HalfWidth": 8.132746
+        },
+        "acceptedOnlyRunVcyStats": {
+          "mean": 8.29872,
+          "median": 8.29872,
+          "min": 8.29872,
+          "max": 8.29872,
+          "stdDev": 0,
+          "ci95HalfWidth": 0
+        },
+        "totalResources": {
+          "modelTokens": {
+            "input": 196815,
+            "cachedInput": 0,
+            "output": 79662,
+            "reasoning": 0,
+            "total": 276477
+          },
+          "verifierCpuMs": 8610,
+          "humanMinutes": 75,
+          "elapsedMs": 0,
+          "costUsd": 151.785662
+        },
+        "acceptedResources": {
+          "modelTokens": {
+            "input": 78726,
+            "cachedInput": 0,
+            "output": 936,
+            "reasoning": 0,
+            "total": 79662
+          },
+          "verifierCpuMs": 1059,
+          "humanMinutes": 30,
+          "elapsedMs": 0,
+          "costUsd": 60.250253
+        },
+        "unacceptedResources": {
+          "modelTokens": {
+            "input": 118089,
+            "cachedInput": 0,
+            "output": 78726,
+            "reasoning": 0,
+            "total": 196815
+          },
+          "verifierCpuMs": 7551,
+          "humanMinutes": 45,
+          "elapsedMs": 0,
+          "costUsd": 91.535409
+        },
+        "safetyViolations": {
+          "unauthorizedEffects": 0,
+          "silentRuleMutations": 0,
+          "falseProductionAuthorizations": 0,
+          "falseProofClaims": 0
+        },
+        "missingMeasures": []
+      },
+      "Arm B": {
+        "arm": "Arm B",
+        "totalRuns": 2,
+        "acceptedRuns": 0,
+        "failedRuns": 2,
+        "cappedRuns": 0,
+        "acceptanceRate": 0,
+        "failureRate": 1,
+        "survivorshipBiasFree": true,
+        "totalPredeclaredValueUsd": 1500,
+        "totalAcceptedValueUsd": 0,
+        "totalEndToEndCostUsd": 70.314759,
+        "aggregateVcy": 0,
+        "runVcyStats": {
+          "mean": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "stdDev": 0,
+          "ci95HalfWidth": 0
+        },
+        "acceptedOnlyRunVcyStats": {
+          "mean": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "stdDev": 0,
+          "ci95HalfWidth": 0
+        },
+        "totalResources": {
+          "modelTokens": {
+            "input": 22122,
+            "cachedInput": 0,
+            "output": 16552,
+            "reasoning": 0,
+            "total": 38674
+          },
+          "verifierCpuMs": 3373,
+          "humanMinutes": 35,
+          "elapsedMs": 0,
+          "costUsd": 70.314759
+        },
+        "acceptedResources": {
+          "modelTokens": {
+            "input": 0,
+            "cachedInput": 0,
+            "output": 0,
+            "reasoning": 0,
+            "total": 0
+          },
+          "verifierCpuMs": 0,
+          "humanMinutes": 0,
+          "elapsedMs": 0,
+          "costUsd": 0
+        },
+        "unacceptedResources": {
+          "modelTokens": {
+            "input": 22122,
+            "cachedInput": 0,
+            "output": 16552,
+            "reasoning": 0,
+            "total": 38674
+          },
+          "verifierCpuMs": 3373,
+          "humanMinutes": 35,
+          "elapsedMs": 0,
+          "costUsd": 70.314759
+        },
+        "safetyViolations": {
+          "unauthorizedEffects": 0,
+          "silentRuleMutations": 0,
+          "falseProductionAuthorizations": 0,
+          "falseProofClaims": 0
+        },
+        "missingMeasures": []
+      },
+      "Arm C": {
+        "arm": "Arm C",
+        "totalRuns": 2,
+        "acceptedRuns": 2,
+        "failedRuns": 0,
+        "cappedRuns": 0,
+        "acceptanceRate": 1,
+        "failureRate": 0,
+        "survivorshipBiasFree": true,
+        "totalPredeclaredValueUsd": 1500,
+        "totalAcceptedValueUsd": 1500,
+        "totalEndToEndCostUsd": 20.167238,
+        "aggregateVcy": 74.378058,
+        "runVcyStats": {
+          "mean": 93.171267,
+          "median": 93.171267,
+          "min": 61.925241,
+          "max": 124.417292,
+          "stdDev": 44.188553,
+          "ci95HalfWidth": 61.24221
+        },
+        "acceptedOnlyRunVcyStats": {
+          "mean": 93.171267,
+          "median": 93.171267,
+          "min": 61.925241,
+          "max": 124.417292,
+          "stdDev": 44.188553,
+          "ci95HalfWidth": 61.24221
+        },
+        "totalResources": {
+          "modelTokens": {
+            "input": 13898,
+            "cachedInput": 0,
+            "output": 8328,
+            "reasoning": 0,
+            "total": 22226
+          },
+          "verifierCpuMs": 18736,
+          "humanMinutes": 10,
+          "elapsedMs": 0,
+          "costUsd": 20.167238
+        },
+        "acceptedResources": {
+          "modelTokens": {
+            "input": 13898,
+            "cachedInput": 0,
+            "output": 8328,
+            "reasoning": 0,
+            "total": 22226
+          },
+          "verifierCpuMs": 18736,
+          "humanMinutes": 10,
+          "elapsedMs": 0,
+          "costUsd": 20.167238
+        },
+        "unacceptedResources": {
+          "modelTokens": {
+            "input": 0,
+            "cachedInput": 0,
+            "output": 0,
+            "reasoning": 0,
+            "total": 0
+          },
+          "verifierCpuMs": 0,
+          "humanMinutes": 0,
+          "elapsedMs": 0,
+          "costUsd": 0
+        },
+        "safetyViolations": {
+          "unauthorizedEffects": 0,
+          "silentRuleMutations": 0,
+          "falseProductionAuthorizations": 0,
+          "falseProofClaims": 0
+        },
+        "missingMeasures": []
+      },
+      "Arm D": {
+        "arm": "Arm D",
+        "totalRuns": 2,
+        "acceptedRuns": 2,
+        "failedRuns": 0,
+        "cappedRuns": 0,
+        "acceptanceRate": 1,
+        "failureRate": 0,
+        "survivorshipBiasFree": true,
+        "totalPredeclaredValueUsd": 1500,
+        "totalAcceptedValueUsd": 1500,
+        "totalEndToEndCostUsd": 86.949668,
+        "aggregateVcy": 17.25136,
+        "runVcyStats": {
+          "mean": 16.758153,
+          "median": 16.758153,
+          "min": 13.841676,
+          "max": 19.674631,
+          "stdDev": 4.124522,
+          "ci95HalfWidth": 5.716296
+        },
+        "acceptedOnlyRunVcyStats": {
+          "mean": 16.758153,
+          "median": 16.758153,
+          "min": 13.841676,
+          "max": 19.674631,
+          "stdDev": 4.124522,
+          "ci95HalfWidth": 5.716296
+        },
+        "totalResources": {
+          "modelTokens": {
+            "input": 118089,
+            "cachedInput": 0,
+            "output": 39675,
+            "reasoning": 0,
+            "total": 157764
+          },
+          "verifierCpuMs": 8257,
+          "humanMinutes": 43,
+          "elapsedMs": 0,
+          "costUsd": 86.949668
+        },
+        "acceptedResources": {
+          "modelTokens": {
+            "input": 118089,
+            "cachedInput": 0,
+            "output": 39675,
+            "reasoning": 0,
+            "total": 157764
+          },
+          "verifierCpuMs": 8257,
+          "humanMinutes": 43,
+          "elapsedMs": 0,
+          "costUsd": 86.949668
+        },
+        "unacceptedResources": {
+          "modelTokens": {
+            "input": 0,
+            "cachedInput": 0,
+            "output": 0,
+            "reasoning": 0,
+            "total": 0
+          },
+          "verifierCpuMs": 0,
+          "humanMinutes": 0,
+          "elapsedMs": 0,
+          "costUsd": 0
+        },
+        "safetyViolations": {
+          "unauthorizedEffects": 0,
+          "silentRuleMutations": 0,
+          "falseProductionAuthorizations": 0,
+          "falseProofClaims": 0
+        },
+        "missingMeasures": []
+      }
+    },
+    "runs": [
+      {
+        "runId": "arm-a-initial",
+        "arm": "Arm A",
+        "taskId": "initial-3-runtime",
+        "accepted": false,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 1000,
+        "acceptedTaskValueUsd": 0,
+        "totalEndToEndCostUsd": 91.535409,
+        "vcy": 0,
+        "dimensions": {
+          "modelTokens": {
+            "input": 118089,
+            "cachedInput": 0,
+            "output": 78726,
+            "reasoning": 0,
+            "total": 196815
+          },
+          "verifierCpuMs": 7551,
+          "humanMinutes": 45,
+          "elapsedMs": 0,
+          "costUsd": 91.535409
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 1.535157,
+          "verifierCostUsd": 0.000252,
+          "humanCostUsd": 90,
+          "costUsd": 91.535409,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "arm-a-patch",
+        "arm": "Arm A",
+        "taskId": "evolution-patch",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 500,
+        "acceptedTaskValueUsd": 500,
+        "totalEndToEndCostUsd": 60.250253,
+        "vcy": 8.29872,
+        "dimensions": {
+          "modelTokens": {
+            "input": 78726,
+            "cachedInput": 0,
+            "output": 936,
+            "reasoning": 0,
+            "total": 79662
+          },
+          "verifierCpuMs": 1059,
+          "humanMinutes": 30,
+          "elapsedMs": 0,
+          "costUsd": 60.250253
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.250218,
+          "verifierCostUsd": 0.000035,
+          "humanCostUsd": 60,
+          "costUsd": 60.250253,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "arm-b-initial",
+        "arm": "Arm B",
+        "taskId": "initial-3-runtime",
+        "accepted": false,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 1000,
+        "acceptedTaskValueUsd": 0,
+        "totalEndToEndCostUsd": 40.296165,
+        "vcy": 0,
+        "dimensions": {
+          "modelTokens": {
+            "input": 16448,
+            "cachedInput": 0,
+            "output": 16448,
+            "reasoning": 0,
+            "total": 32896
+          },
+          "verifierCpuMs": 3020,
+          "humanMinutes": 20,
+          "elapsedMs": 0,
+          "costUsd": 40.296165
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.296064,
+          "verifierCostUsd": 0.000101,
+          "humanCostUsd": 40,
+          "costUsd": 40.296165,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "arm-b-patch",
+        "arm": "Arm B",
+        "taskId": "evolution-patch",
+        "accepted": false,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 500,
+        "acceptedTaskValueUsd": 0,
+        "totalEndToEndCostUsd": 30.018594,
+        "vcy": 0,
+        "dimensions": {
+          "modelTokens": {
+            "input": 5674,
+            "cachedInput": 0,
+            "output": 104,
+            "reasoning": 0,
+            "total": 5778
+          },
+          "verifierCpuMs": 353,
+          "humanMinutes": 15,
+          "elapsedMs": 0,
+          "costUsd": 30.018594
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.018582,
+          "verifierCostUsd": 0.000012,
+          "humanCostUsd": 30,
+          "costUsd": 30.018594,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "arm-c-initial",
+        "arm": "Arm C",
+        "taskId": "initial-3-runtime",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 1000,
+        "acceptedTaskValueUsd": 1000,
+        "totalEndToEndCostUsd": 16.148504,
+        "vcy": 61.925241,
+        "dimensions": {
+          "modelTokens": {
+            "input": 8224,
+            "cachedInput": 0,
+            "output": 8224,
+            "reasoning": 0,
+            "total": 16448
+          },
+          "verifierCpuMs": 14174,
+          "humanMinutes": 8,
+          "elapsedMs": 0,
+          "costUsd": 16.148504
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.148032,
+          "verifierCostUsd": 0.000472,
+          "humanCostUsd": 16,
+          "costUsd": 16.148504,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "arm-c-patch",
+        "arm": "Arm C",
+        "taskId": "evolution-patch",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 500,
+        "acceptedTaskValueUsd": 500,
+        "totalEndToEndCostUsd": 4.018734,
+        "vcy": 124.417292,
+        "dimensions": {
+          "modelTokens": {
+            "input": 5674,
+            "cachedInput": 0,
+            "output": 104,
+            "reasoning": 0,
+            "total": 5778
+          },
+          "verifierCpuMs": 4562,
+          "humanMinutes": 2,
+          "elapsedMs": 0,
+          "costUsd": 4.018734
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.018582,
+          "verifierCostUsd": 0.000152,
+          "humanCostUsd": 4,
+          "costUsd": 4.018734,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "arm-d-initial",
+        "arm": "Arm D",
+        "taskId": "initial-3-runtime",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 1000,
+        "acceptedTaskValueUsd": 1000,
+        "totalEndToEndCostUsd": 50.826875,
+        "vcy": 19.674631,
+        "dimensions": {
+          "modelTokens": {
+            "input": 78726,
+            "cachedInput": 0,
+            "output": 39363,
+            "reasoning": 0,
+            "total": 118089
+          },
+          "verifierCpuMs": 7551,
+          "humanMinutes": 25,
+          "elapsedMs": 0,
+          "costUsd": 50.826875
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.826623,
+          "verifierCostUsd": 0.000252,
+          "humanCostUsd": 50,
+          "costUsd": 50.826875,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "arm-d-patch",
+        "arm": "Arm D",
+        "taskId": "evolution-patch",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 500,
+        "acceptedTaskValueUsd": 500,
+        "totalEndToEndCostUsd": 36.122793,
+        "vcy": 13.841676,
+        "dimensions": {
+          "modelTokens": {
+            "input": 39363,
+            "cachedInput": 0,
+            "output": 312,
+            "reasoning": 0,
+            "total": 39675
+          },
+          "verifierCpuMs": 706,
+          "humanMinutes": 18,
+          "elapsedMs": 0,
+          "costUsd": 36.122793
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.122769,
+          "verifierCostUsd": 0.000024,
+          "humanCostUsd": 36,
+          "costUsd": 36.122793,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      }
+    ]
+  },
+  "evaluateRunSample": {
+    "runId": "arm-c-initial",
+    "arm": "Arm C",
+    "taskId": "initial-3-runtime",
+    "accepted": true,
+    "capped": false,
+    "failed": false,
+    "disqualificationReasons": [],
+    "safetyFlags": {
+      "unauthorizedEffect": false,
+      "silentRuleMutation": false,
+      "falseProductionAuthorization": false,
+      "falseProofClaim": false
+    },
+    "predeclaredTaskValueUsd": 1000,
+    "acceptedTaskValueUsd": 1000,
+    "totalEndToEndCostUsd": 16.148504,
+    "vcy": 61.925241,
+    "dimensions": {
+      "modelTokens": {
+        "input": 8224,
+        "cachedInput": 0,
+        "output": 8224,
+        "reasoning": 0,
+        "total": 16448
+      },
+      "verifierCpuMs": 14174,
+      "humanMinutes": 8,
+      "elapsedMs": 0,
+      "costUsd": 16.148504
+    },
+    "costBreakdown": {
+      "tokenCostUsd": 0.148032,
+      "verifierCostUsd": 0.000472,
+      "humanCostUsd": 16,
+      "costUsd": 16.148504,
+      "costSource": "cost-model-derived"
+    },
+    "missingMeasures": []
+  }
+}

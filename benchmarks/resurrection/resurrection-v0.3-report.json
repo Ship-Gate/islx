@@ -1,0 +1,638 @@
+{
+  "protocol": "islx-resurrection-v3",
+  "measuredAt": "2026-11-27T12:54:58.639Z",
+  "coldPassAt1Attempt": 1,
+  "cleanRoomAudit": {
+    "filesScanned": 13,
+    "violations": [],
+    "passed": true
+  },
+  "preOracleTelemetry": {
+    "python": {
+      "agent": "blind-v3-py",
+      "language": "python",
+      "preOracleSyntaxCompileAttempts": 1,
+      "preOracleSelfTestRuns": 2,
+      "abiPingPassed": true,
+      "readOnlySpecInput": true
+    },
+    "rust": {
+      "agent": "blind-v3-rs",
+      "language": "rust",
+      "preOracleSyntaxCompileAttempts": 9,
+      "preOracleSelfTestRuns": 8,
+      "abiPingPassed": true,
+      "readOnlySpecInput": true
+    },
+    "typescript": {
+      "agent": "blind-v3-ts",
+      "language": "typescript",
+      "preOracleSyntaxCompileAttempts": 2,
+      "preOracleSelfTestRuns": 1,
+      "abiPingPassed": true,
+      "readOnlySpecInput": true
+    }
+  },
+  "summary": {
+    "passedSlots": 9,
+    "totalSlots": 9,
+    "coldPassAt1Rate": 1,
+    "allPassed": true
+  },
+  "ledgerHeldOut": {
+    "seedRange": "1001..2000",
+    "totalSeeds": 1000,
+    "allPassed": true,
+    "observationalEquivalencePassed": true,
+    "replayDeterminismPassed": true,
+    "perCandidate": {
+      "python": {
+        "name": "python",
+        "domain": "IslxLedger",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "abi-ping",
+          "self-check"
+        ],
+        "coldPassAt1": true,
+        "passedSeeds": 1000,
+        "failedSeeds": 0,
+        "totalSeeds": 1000,
+        "passRate": 1,
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "ok": true,
+          "protocol": "islx-stdio/v1",
+          "domain": "IslxLedger",
+          "language": "python"
+        },
+        "elapsedMs": 4475,
+        "vcy": null
+      },
+      "rust": {
+        "name": "rust",
+        "domain": "IslxLedger",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "rustc",
+          "abi-ping",
+          "self-check"
+        ],
+        "coldPassAt1": true,
+        "passedSeeds": 1000,
+        "failedSeeds": 0,
+        "totalSeeds": 1000,
+        "passRate": 1,
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "domain": "IslxLedger",
+          "language": "rust",
+          "ok": true,
+          "protocol": "islx-stdio/v1"
+        },
+        "elapsedMs": 3705,
+        "vcy": null
+      },
+      "typescript": {
+        "name": "typescript",
+        "domain": "IslxLedger",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "tsc --strict",
+          "abi-ping",
+          "self-check"
+        ],
+        "coldPassAt1": true,
+        "passedSeeds": 1000,
+        "failedSeeds": 0,
+        "totalSeeds": 1000,
+        "passRate": 1,
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "ok": true,
+          "protocol": "islx-stdio/v1",
+          "domain": "IslxLedger",
+          "language": "typescript"
+        },
+        "elapsedMs": 4225,
+        "vcy": null
+      }
+    }
+  },
+  "codec": {
+    "totalSeeds": 500,
+    "allPassed": true,
+    "interopMatrix": {
+      "totalPairs": 9,
+      "passedPairs": 9,
+      "failedPairs": 0,
+      "passedAll": true,
+      "failures": []
+    },
+    "perCandidate": {
+      "python": {
+        "name": "python",
+        "domain": "IslxCodec",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "py_compile",
+          "abi-ping",
+          "self-tests(2)"
+        ],
+        "coldPassAt1": true,
+        "passedSeeds": 500,
+        "failedSeeds": 0,
+        "totalSeeds": 500,
+        "compressionRatio": 0.1473,
+        "compressionSlaPassed": true,
+        "adversarialPassed": true,
+        "interopPassed": true,
+        "adversarialDetails": {
+          "passed": true,
+          "violations": [],
+          "results": {
+            "badMagic": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            "truncatedHeader": {
+              "passed": true,
+              "cases": [
+                {
+                  "len": 0,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                },
+                {
+                  "len": 4,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                },
+                {
+                  "len": 12,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                }
+              ]
+            },
+            "truncatedPayload": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            "bitFlippedCrc32": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "checksum-mismatch"
+              }
+            },
+            "bitFlippedPayload": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "checksum-mismatch"
+              }
+            },
+            "decompressionBomb100Mb": {
+              "passed": true,
+              "elapsedMs": 1,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "output-budget-exceeded"
+              }
+            },
+            "budgetBoundary": {
+              "passed": true,
+              "exactLen": 256,
+              "exactOk": true,
+              "overOk": true,
+              "overResponse": {
+                "ok": false,
+                "status": "rejected",
+                "code": "output-budget-exceeded"
+              }
+            }
+          }
+        },
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "ok": true,
+          "protocol": "islx-stdio/v1",
+          "domain": "IslxCodec",
+          "language": "python"
+        },
+        "elapsedMs": 873,
+        "vcy": null
+      },
+      "rust": {
+        "name": "rust",
+        "domain": "IslxCodec",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "rustc(9)",
+          "abi-ping",
+          "self-tests(8)"
+        ],
+        "coldPassAt1": true,
+        "passedSeeds": 500,
+        "failedSeeds": 0,
+        "totalSeeds": 500,
+        "compressionRatio": 0.1474,
+        "compressionSlaPassed": true,
+        "adversarialPassed": true,
+        "interopPassed": true,
+        "adversarialDetails": {
+          "passed": true,
+          "violations": [],
+          "results": {
+            "badMagic": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            "truncatedHeader": {
+              "passed": true,
+              "cases": [
+                {
+                  "len": 0,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                },
+                {
+                  "len": 4,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                },
+                {
+                  "len": 12,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                }
+              ]
+            },
+            "truncatedPayload": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            "bitFlippedCrc32": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "checksum-mismatch"
+              }
+            },
+            "bitFlippedPayload": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "checksum-mismatch"
+              }
+            },
+            "decompressionBomb100Mb": {
+              "passed": true,
+              "elapsedMs": 0,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "output-budget-exceeded"
+              }
+            },
+            "budgetBoundary": {
+              "passed": true,
+              "exactLen": 256,
+              "exactOk": true,
+              "overOk": true,
+              "overResponse": {
+                "ok": false,
+                "status": "rejected",
+                "code": "output-budget-exceeded"
+              }
+            }
+          }
+        },
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "ok": true,
+          "protocol": "islx-stdio/v1",
+          "domain": "IslxCodec",
+          "language": "rust"
+        },
+        "elapsedMs": 350,
+        "vcy": null
+      },
+      "typescript": {
+        "name": "typescript",
+        "domain": "IslxCodec",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "tsc(2)",
+          "abi-ping",
+          "self-tests(1)"
+        ],
+        "coldPassAt1": true,
+        "passedSeeds": 500,
+        "failedSeeds": 0,
+        "totalSeeds": 500,
+        "compressionRatio": 0.1473,
+        "compressionSlaPassed": true,
+        "adversarialPassed": true,
+        "interopPassed": true,
+        "adversarialDetails": {
+          "passed": true,
+          "violations": [],
+          "results": {
+            "badMagic": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            "truncatedHeader": {
+              "passed": true,
+              "cases": [
+                {
+                  "len": 0,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                },
+                {
+                  "len": 4,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                },
+                {
+                  "len": 12,
+                  "passed": true,
+                  "response": {
+                    "ok": false,
+                    "status": "rejected",
+                    "code": "corrupt-frame"
+                  }
+                }
+              ]
+            },
+            "truncatedPayload": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            "bitFlippedCrc32": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "checksum-mismatch"
+              }
+            },
+            "bitFlippedPayload": {
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "checksum-mismatch"
+              }
+            },
+            "decompressionBomb100Mb": {
+              "passed": true,
+              "elapsedMs": 0,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "output-budget-exceeded"
+              }
+            },
+            "budgetBoundary": {
+              "passed": true,
+              "exactLen": 256,
+              "exactOk": true,
+              "overOk": true,
+              "overResponse": {
+                "ok": false,
+                "status": "rejected",
+                "code": "output-budget-exceeded"
+              }
+            }
+          }
+        },
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "ok": true,
+          "protocol": "islx-stdio/v1",
+          "domain": "IslxCodec",
+          "language": "typescript"
+        },
+        "elapsedMs": 176,
+        "vcy": null
+      }
+    }
+  },
+  "vm": {
+    "totalPrograms": 500,
+    "allPassed": true,
+    "observationalEquivalencePassed": true,
+    "replayDeterminismPassed": true,
+    "perCandidate": {
+      "python": {
+        "name": "python",
+        "domain": "IslxVM",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "py_compile",
+          "abi-ping",
+          "self-tests(2)"
+        ],
+        "coldPassAt1": true,
+        "passedPrograms": 500,
+        "failedPrograms": 0,
+        "totalPrograms": 500,
+        "passRate": 1,
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "ok": true,
+          "protocol": "islx-stdio/v1",
+          "domain": "IslxVM",
+          "language": "python"
+        },
+        "elapsedMs": 1713,
+        "vcy": null
+      },
+      "rust": {
+        "name": "rust",
+        "domain": "IslxVM",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "rustc(9)",
+          "abi-ping",
+          "self-tests(8)"
+        ],
+        "coldPassAt1": true,
+        "passedPrograms": 500,
+        "failedPrograms": 0,
+        "totalPrograms": 500,
+        "passRate": 1,
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "ok": true,
+          "protocol": "islx-stdio/v1",
+          "domain": "IslxVM",
+          "language": "rust"
+        },
+        "elapsedMs": 1503,
+        "vcy": null
+      },
+      "typescript": {
+        "name": "typescript",
+        "domain": "IslxVM",
+        "oracleRuns": 1,
+        "preOracleChecks": [
+          "tsc(2)",
+          "abi-ping",
+          "self-tests(1)"
+        ],
+        "coldPassAt1": true,
+        "passedPrograms": 500,
+        "failedPrograms": 0,
+        "totalPrograms": 500,
+        "passRate": 1,
+        "violationCounts": {},
+        "securityViolations": [],
+        "sandbox": {
+          "protocol": "islx-stdio/v1",
+          "enableSeatbelt": true,
+          "seatbeltActive": true,
+          "seatbeltBin": "/usr/bin/sandbox-exec",
+          "maxFrameBytes": 4194304
+        },
+        "ping": {
+          "ok": true,
+          "protocol": "islx-stdio/v1",
+          "domain": "IslxVM",
+          "language": "typescript"
+        },
+        "elapsedMs": 1523,
+        "vcy": null
+      }
+    }
+  }
+}

@@ -1,0 +1,120 @@
+domain IslxAuditVault {
+  version: "1.0.0"
+
+  entity SealedRecord {
+    id: String
+    seq: Int
+    prevSeal: String
+    seal: String
+    rawBytes: Int
+    framedBytes: Int
+    invariants { seq >= 0 }
+  }
+
+  behavior AppendRecord [effects: "writeJournal"] {
+    input { id: String }
+    output { success: SealedRecord }
+    preconditions { input.id != "" }
+    postconditions { success implies { result.seq >= 0 and result.framedBytes >= 13 } }
+  }
+
+  behavior ReadRecord {
+    input { id: String }
+    output { success: SealedRecord }
+    preconditions { input.id != "" }
+    postconditions { success implies { result.rawBytes >= 0 } }
+  }
+
+  behavior VerifyVault {
+    output { success: SealedRecord }
+    postconditions { success implies { result.seq >= 0 } }
+  }
+
+  behavior RecoverVault [effects: "readJournal"] {
+    output { success: SealedRecord }
+    postconditions { success implies { result.seq >= 0 } }
+  }
+
+  invariants VaultIntegrity {
+    all(SealedRecord, r => r.seq >= 0 and r.framedBytes >= 13 and r.rawBytes >= 0)
+  }
+}
+
+implementation {
+  use capability "islx/codec@1.0.0" as codec;
+  use capability "islx/merkle-seal@1.0.0" as merkle;
+
+  state records = [];
+  state indexById = {};
+  state headSeal = "AAAAAAAAAAAAAAAAAAAAAA==";
+
+  export fn appendRecord(params) effects { writeJournal } {
+    if (!is_obj(params) || !has_key(params, "id") || !is_str(params.id) || str_len(params.id) === 0 || !has_key(params, "payloadBase64") || !is_str(params.payloadBase64)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (has_key(indexById, params.id)) { return { ok: false, status: "conflict", code: "duplicate-id", id: params.id }; }
+    let enc = codec.encode({ dataBase64: params.payloadBase64 });
+    if (!enc.ok) { return { ok: false, status: "rejected", code: enc.code, id: params.id }; }
+    let seq = len(records);
+    let sealed = merkle.sealRecord({ seq: seq, prevSeal: headSeal, payloadBase64: enc.frameBase64 });
+    if (!sealed.ok) { return { ok: false, status: "rejected", code: sealed.code, id: params.id }; }
+    let entry = { id: params.id, seq: seq, prevSeal: sealed.prevSeal, seal: sealed.seal, frameBase64: enc.frameBase64, rawBytes: enc.rawBytes, framedBytes: enc.framedBytes };
+    let nextRecords = clone(records);
+    push(nextRecords, entry);
+    let jRes = perform writeJournal({ records: nextRecords, headSeal: sealed.seal });
+    if (!is_obj(jRes) || !jRes.ok) { return { ok: false, status: "crashed", code: "crash-before-commit", id: params.id }; }
+    push(records, entry);
+    indexById[params.id] = seq;
+    headSeal = sealed.seal;
+    return { ok: true, status: "appended", id: params.id, seq: seq, prevSeal: sealed.prevSeal, seal: sealed.seal, rawBytes: enc.rawBytes, framedBytes: enc.framedBytes };
+  }
+
+  export fn readRecord(params) {
+    if (!is_obj(params) || !has_key(params, "id") || !is_str(params.id) || !has_key(indexById, params.id)) {
+      return { ok: false, status: "not_found", code: "not-found" };
+    }
+    let rec = records[indexById[params.id]];
+    let check = merkle.sealRecord({ seq: rec.seq, prevSeal: rec.prevSeal, payloadBase64: rec.frameBase64 });
+    if (!check.ok || check.seal !== rec.seal) { return { ok: false, status: "tampered", code: "seal-mismatch", id: rec.id }; }
+    let mut maxOut = 1048576;
+    if (has_key(params, "maxOutputBytes") && params.maxOutputBytes !== null) { maxOut = to_int(params.maxOutputBytes); }
+    let dec = codec.decode({ frameBase64: rec.frameBase64, maxOutputBytes: maxOut });
+    if (!dec.ok) { return { ok: false, status: "corrupt", code: dec.code, id: rec.id }; }
+    return { ok: true, status: "ok", id: rec.id, seq: rec.seq, seal: rec.seal, payloadBase64: dec.dataBase64, rawBytes: dec.rawBytes, framedBytes: rec.framedBytes };
+  }
+
+  export fn verifyVault(params) {
+    let chain = [];
+    let total = len(records);
+    let mut i = 0;
+    while (i < total) {
+      let r = records[i];
+      push(chain, { seq: r.seq, prevSeal: r.prevSeal, seal: r.seal, payloadBase64: r.frameBase64 });
+      i = i + 1;
+    }
+    let vRes = merkle.verifyChain({ records: chain });
+    if (!vRes.ok || !vRes.valid || vRes.headSeal !== headSeal) { return { ok: false, valid: false, status: "tampered", code: vRes.code, brokenAt: vRes.brokenAt }; }
+    return { ok: true, valid: true, status: "verified", count: total, headSeal: headSeal };
+  }
+
+  export fn recover(params) effects { readJournal } {
+    let snap = perform readJournal({});
+    records = [];
+    indexById = {};
+    headSeal = "AAAAAAAAAAAAAAAAAAAAAA==";
+    if (is_obj(snap) && has_key(snap, "records")) {
+      let loaded = snap.records;
+      let total = len(loaded);
+      let mut i = 0;
+      while (i < total) {
+        let r = clone(loaded[i]);
+        push(records, r);
+        indexById[r.id] = r.seq;
+        headSeal = r.seal;
+        i = i + 1;
+      }
+    }
+    return { ok: true, status: "recovered", count: len(records), headSeal: headSeal };
+  }
+  export fn inspectVault(params) { return { ok: true, count: len(records), headSeal: headSeal, ids: keys(indexById) }; }
+}

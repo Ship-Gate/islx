@@ -1,0 +1,1713 @@
+{
+  "protocol": "islx-empirical-4arm-v1",
+  "measuredAt": "2026-11-27T18:36:27.567Z",
+  "task1Range": "101..600",
+  "task2Range": "601..800",
+  "byArmDetails": {
+    "Arm A": {
+      "armName": "Arm A",
+      "isolation": {
+        "passed": true,
+        "filesScanned": 11,
+        "violations": []
+      },
+      "task1Footprint": {
+        "bytes": 64319,
+        "lines": 2046,
+        "approxBpeTokens": 16080
+      },
+      "task2Footprint": {
+        "bytes": 77663,
+        "lines": 2460,
+        "approxBpeTokens": 19417
+      },
+      "task2PatchDelta": {
+        "changedLines": 176,
+        "changedBytes": 7142,
+        "approxBpeTokens": 1786
+      },
+      "telemetry": {
+        "arm": "Arm A",
+        "targetsBuilt": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "task1": {
+          "elapsedMs": 216595,
+          "compileAndTestRuns": 9,
+          "filesWritten": 3
+        },
+        "task2": {
+          "elapsedMs": 136834,
+          "compileAndTestRuns": 7,
+          "filesPatched": 3
+        }
+      },
+      "task1": {
+        "mode": "v1",
+        "seedRange": "101..600",
+        "totalSeeds": 500,
+        "requiredTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "presentTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "missingTargets": [],
+        "challengerPassed": null,
+        "observationalEquivalencePassed": true,
+        "replayDeterminismPassed": true,
+        "accepted": true,
+        "perTarget": {
+          "rust": {
+            "kind": "rust-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 1937,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "typescript": {
+            "kind": "ts-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 2454,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "python": {
+            "kind": "python-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 2475,
+            "violationCounts": {},
+            "securityViolations": []
+          }
+        },
+        "sampleFailures": [],
+        "elapsedMs": 216595
+      },
+      "task2": {
+        "mode": "v2-patch",
+        "seedRange": "601..800",
+        "totalSeeds": 200,
+        "requiredTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "presentTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "missingTargets": [],
+        "challengerPassed": null,
+        "observationalEquivalencePassed": true,
+        "replayDeterminismPassed": true,
+        "accepted": true,
+        "perTarget": {
+          "rust": {
+            "kind": "rust-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 1275,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "typescript": {
+            "kind": "ts-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 1583,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "python": {
+            "kind": "python-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 1544,
+            "violationCounts": {},
+            "securityViolations": []
+          }
+        },
+        "sampleFailures": [],
+        "elapsedMs": 136834
+      },
+      "runs": [
+        {
+          "runId": "Arm A-kv-task1-heldout",
+          "arm": "Arm A",
+          "taskId": "kv-task1-heldout",
+          "accepted": true,
+          "capped": false,
+          "predeclaredTaskValueUsd": 1000,
+          "modelTokens": {
+            "input": 32160,
+            "output": 16080
+          },
+          "verifierCpuMs": 6866,
+          "humanMinutes": 0,
+          "elapsedMs": 216595,
+          "unauthorizedEffect": false
+        },
+        {
+          "runId": "Arm A-kv-task2-patch",
+          "arm": "Arm A",
+          "taskId": "kv-task2-patch",
+          "accepted": true,
+          "capped": false,
+          "predeclaredTaskValueUsd": 500,
+          "modelTokens": {
+            "input": 16080,
+            "output": 1786
+          },
+          "verifierCpuMs": 4402,
+          "humanMinutes": 0,
+          "elapsedMs": 136834,
+          "unauthorizedEffect": false
+        }
+      ],
+      "vcyEvaluated": [
+        {
+          "runId": "Arm A-kv-task1-heldout",
+          "arm": "Arm A",
+          "taskId": "kv-task1-heldout",
+          "accepted": true,
+          "capped": false,
+          "failed": false,
+          "disqualificationReasons": [],
+          "safetyFlags": {
+            "unauthorizedEffect": false,
+            "silentRuleMutation": false,
+            "falseProductionAuthorization": false,
+            "falseProofClaim": false
+          },
+          "predeclaredTaskValueUsd": 1000,
+          "acceptedTaskValueUsd": 1000,
+          "totalEndToEndCostUsd": 0.337909,
+          "vcy": 2959.376637,
+          "dimensions": {
+            "modelTokens": {
+              "input": 32160,
+              "cachedInput": 0,
+              "output": 16080,
+              "reasoning": 0,
+              "total": 48240
+            },
+            "verifierCpuMs": 6866,
+            "humanMinutes": 0,
+            "elapsedMs": 216595,
+            "costUsd": 0.337909
+          },
+          "costBreakdown": {
+            "tokenCostUsd": 0.33768,
+            "verifierCostUsd": 0.000229,
+            "humanCostUsd": 0,
+            "costUsd": 0.337909,
+            "costSource": "cost-model-derived"
+          },
+          "missingMeasures": []
+        },
+        {
+          "runId": "Arm A-kv-task2-patch",
+          "arm": "Arm A",
+          "taskId": "kv-task2-patch",
+          "accepted": true,
+          "capped": false,
+          "failed": false,
+          "disqualificationReasons": [],
+          "safetyFlags": {
+            "unauthorizedEffect": false,
+            "silentRuleMutation": false,
+            "falseProductionAuthorization": false,
+            "falseProofClaim": false
+          },
+          "predeclaredTaskValueUsd": 500,
+          "acceptedTaskValueUsd": 500,
+          "totalEndToEndCostUsd": 0.075177,
+          "vcy": 6650.970377,
+          "dimensions": {
+            "modelTokens": {
+              "input": 16080,
+              "cachedInput": 0,
+              "output": 1786,
+              "reasoning": 0,
+              "total": 17866
+            },
+            "verifierCpuMs": 4402,
+            "humanMinutes": 0,
+            "elapsedMs": 136834,
+            "costUsd": 0.075177
+          },
+          "costBreakdown": {
+            "tokenCostUsd": 0.07503,
+            "verifierCostUsd": 0.000147,
+            "humanCostUsd": 0,
+            "costUsd": 0.075177,
+            "costSource": "cost-model-derived"
+          },
+          "missingMeasures": []
+        }
+      ]
+    },
+    "Arm B": {
+      "armName": "Arm B",
+      "isolation": {
+        "passed": true,
+        "filesScanned": 5,
+        "violations": []
+      },
+      "task1Footprint": {
+        "bytes": 17552,
+        "lines": 663,
+        "approxBpeTokens": 4389
+      },
+      "task2Footprint": {
+        "bytes": 21691,
+        "lines": 796,
+        "approxBpeTokens": 5424
+      },
+      "task2PatchDelta": {
+        "changedLines": 54,
+        "changedBytes": 2547,
+        "approxBpeTokens": 637
+      },
+      "telemetry": {
+        "arm": "Arm B",
+        "targetsBuilt": [
+          "javascript"
+        ],
+        "missingMultiLanguageTargets": [
+          "rust",
+          "python"
+        ],
+        "task1": {
+          "elapsedMs": 135000,
+          "compileAndTestRuns": 2
+        },
+        "task2": {
+          "elapsedMs": 66000,
+          "compileAndTestRuns": 1
+        }
+      },
+      "task1": {
+        "mode": "v1",
+        "seedRange": "101..600",
+        "totalSeeds": 500,
+        "requiredTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "presentTargets": [
+          "javascript"
+        ],
+        "missingTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "challengerPassed": null,
+        "observationalEquivalencePassed": true,
+        "replayDeterminismPassed": true,
+        "accepted": false,
+        "perTarget": {
+          "javascript": {
+            "kind": "js-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 2393,
+            "violationCounts": {},
+            "securityViolations": []
+          }
+        },
+        "sampleFailures": [],
+        "elapsedMs": 135000
+      },
+      "task2": {
+        "mode": "v2-patch",
+        "seedRange": "601..800",
+        "totalSeeds": 200,
+        "requiredTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "presentTargets": [
+          "javascript"
+        ],
+        "missingTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "challengerPassed": null,
+        "observationalEquivalencePassed": true,
+        "replayDeterminismPassed": true,
+        "accepted": false,
+        "perTarget": {
+          "javascript": {
+            "kind": "js-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 1461,
+            "violationCounts": {},
+            "securityViolations": []
+          }
+        },
+        "sampleFailures": [],
+        "elapsedMs": 66000
+      },
+      "runs": [
+        {
+          "runId": "Arm B-kv-task1-heldout",
+          "arm": "Arm B",
+          "taskId": "kv-task1-heldout",
+          "accepted": false,
+          "capped": false,
+          "predeclaredTaskValueUsd": 1000,
+          "modelTokens": {
+            "input": 8778,
+            "output": 4389
+          },
+          "verifierCpuMs": 2393,
+          "humanMinutes": 0,
+          "elapsedMs": 135000,
+          "unauthorizedEffect": false
+        },
+        {
+          "runId": "Arm B-kv-task2-patch",
+          "arm": "Arm B",
+          "taskId": "kv-task2-patch",
+          "accepted": false,
+          "capped": false,
+          "predeclaredTaskValueUsd": 500,
+          "modelTokens": {
+            "input": 4389,
+            "output": 637
+          },
+          "verifierCpuMs": 1461,
+          "humanMinutes": 0,
+          "elapsedMs": 66000,
+          "unauthorizedEffect": false
+        }
+      ],
+      "vcyEvaluated": [
+        {
+          "runId": "Arm B-kv-task1-heldout",
+          "arm": "Arm B",
+          "taskId": "kv-task1-heldout",
+          "accepted": false,
+          "capped": false,
+          "failed": false,
+          "disqualificationReasons": [],
+          "safetyFlags": {
+            "unauthorizedEffect": false,
+            "silentRuleMutation": false,
+            "falseProductionAuthorization": false,
+            "falseProofClaim": false
+          },
+          "predeclaredTaskValueUsd": 1000,
+          "acceptedTaskValueUsd": 0,
+          "totalEndToEndCostUsd": 0.092249,
+          "vcy": 0,
+          "dimensions": {
+            "modelTokens": {
+              "input": 8778,
+              "cachedInput": 0,
+              "output": 4389,
+              "reasoning": 0,
+              "total": 13167
+            },
+            "verifierCpuMs": 2393,
+            "humanMinutes": 0,
+            "elapsedMs": 135000,
+            "costUsd": 0.092249
+          },
+          "costBreakdown": {
+            "tokenCostUsd": 0.092169,
+            "verifierCostUsd": 8e-05,
+            "humanCostUsd": 0,
+            "costUsd": 0.092249,
+            "costSource": "cost-model-derived"
+          },
+          "missingMeasures": []
+        },
+        {
+          "runId": "Arm B-kv-task2-patch",
+          "arm": "Arm B",
+          "taskId": "kv-task2-patch",
+          "accepted": false,
+          "capped": false,
+          "failed": false,
+          "disqualificationReasons": [],
+          "safetyFlags": {
+            "unauthorizedEffect": false,
+            "silentRuleMutation": false,
+            "falseProductionAuthorization": false,
+            "falseProofClaim": false
+          },
+          "predeclaredTaskValueUsd": 500,
+          "acceptedTaskValueUsd": 0,
+          "totalEndToEndCostUsd": 0.022771,
+          "vcy": 0,
+          "dimensions": {
+            "modelTokens": {
+              "input": 4389,
+              "cachedInput": 0,
+              "output": 637,
+              "reasoning": 0,
+              "total": 5026
+            },
+            "verifierCpuMs": 1461,
+            "humanMinutes": 0,
+            "elapsedMs": 66000,
+            "costUsd": 0.022771
+          },
+          "costBreakdown": {
+            "tokenCostUsd": 0.022722,
+            "verifierCostUsd": 4.9e-05,
+            "humanCostUsd": 0,
+            "costUsd": 0.022771,
+            "costSource": "cost-model-derived"
+          },
+          "missingMeasures": []
+        }
+      ]
+    },
+    "Arm C": {
+      "armName": "Arm C",
+      "isolation": {
+        "passed": true,
+        "filesScanned": 15,
+        "violations": []
+      },
+      "task1Footprint": {
+        "bytes": 14886,
+        "lines": 647,
+        "approxBpeTokens": 3722
+      },
+      "task2Footprint": {
+        "bytes": 20145,
+        "lines": 844,
+        "approxBpeTokens": 5037
+      },
+      "task2PatchDelta": {
+        "changedLines": 88,
+        "changedBytes": 3243,
+        "approxBpeTokens": 811
+      },
+      "telemetry": {
+        "arm": "Arm C",
+        "targetsBuilt": [
+          "islx-kernel",
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "llmTargetCodegenTokens": 0,
+        "task1": {
+          "elapsedMs": 106784,
+          "compileAndTestRuns": 11,
+          "authoredFiles": 1
+        },
+        "task2": {
+          "elapsedMs": 45438,
+          "compileAndTestRuns": 10,
+          "patchedFiles": 1
+        }
+      },
+      "task1": {
+        "mode": "v1",
+        "seedRange": "101..600",
+        "totalSeeds": 500,
+        "requiredTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "presentTargets": [
+          "islx-kernel",
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "missingTargets": [],
+        "challengerPassed": true,
+        "observationalEquivalencePassed": true,
+        "replayDeterminismPassed": true,
+        "accepted": true,
+        "perTarget": {
+          "islx-kernel": {
+            "kind": "kernel-interpreter",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 3248,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "rust": {
+            "kind": "rust-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 4671,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "typescript": {
+            "kind": "ts-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 5069,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "python": {
+            "kind": "python-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 5260,
+            "violationCounts": {},
+            "securityViolations": []
+          }
+        },
+        "sampleFailures": [],
+        "elapsedMs": 106784
+      },
+      "task2": {
+        "mode": "v2-patch",
+        "seedRange": "601..800",
+        "totalSeeds": 200,
+        "requiredTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "presentTargets": [
+          "islx-kernel",
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "missingTargets": [],
+        "challengerPassed": true,
+        "observationalEquivalencePassed": true,
+        "replayDeterminismPassed": true,
+        "accepted": true,
+        "perTarget": {
+          "islx-kernel": {
+            "kind": "kernel-interpreter",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 2036,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "rust": {
+            "kind": "rust-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 2696,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "typescript": {
+            "kind": "ts-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 2941,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "python": {
+            "kind": "python-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 3150,
+            "violationCounts": {},
+            "securityViolations": []
+          }
+        },
+        "sampleFailures": [],
+        "elapsedMs": 45438
+      },
+      "runs": [
+        {
+          "runId": "Arm C-kv-task1-heldout",
+          "arm": "Arm C",
+          "taskId": "kv-task1-heldout",
+          "accepted": true,
+          "capped": false,
+          "predeclaredTaskValueUsd": 1000,
+          "modelTokens": {
+            "input": 7444,
+            "output": 3722
+          },
+          "verifierCpuMs": 18248,
+          "humanMinutes": 0,
+          "elapsedMs": 106784,
+          "unauthorizedEffect": false
+        },
+        {
+          "runId": "Arm C-kv-task2-patch",
+          "arm": "Arm C",
+          "taskId": "kv-task2-patch",
+          "accepted": true,
+          "capped": false,
+          "predeclaredTaskValueUsd": 500,
+          "modelTokens": {
+            "input": 3722,
+            "output": 811
+          },
+          "verifierCpuMs": 10823,
+          "humanMinutes": 0,
+          "elapsedMs": 45438,
+          "unauthorizedEffect": false
+        }
+      ],
+      "vcyEvaluated": [
+        {
+          "runId": "Arm C-kv-task1-heldout",
+          "arm": "Arm C",
+          "taskId": "kv-task1-heldout",
+          "accepted": true,
+          "capped": false,
+          "failed": false,
+          "disqualificationReasons": [],
+          "safetyFlags": {
+            "unauthorizedEffect": false,
+            "silentRuleMutation": false,
+            "falseProductionAuthorization": false,
+            "falseProofClaim": false
+          },
+          "predeclaredTaskValueUsd": 1000,
+          "acceptedTaskValueUsd": 1000,
+          "totalEndToEndCostUsd": 0.07877,
+          "vcy": 12695.188524,
+          "dimensions": {
+            "modelTokens": {
+              "input": 7444,
+              "cachedInput": 0,
+              "output": 3722,
+              "reasoning": 0,
+              "total": 11166
+            },
+            "verifierCpuMs": 18248,
+            "humanMinutes": 0,
+            "elapsedMs": 106784,
+            "costUsd": 0.07877
+          },
+          "costBreakdown": {
+            "tokenCostUsd": 0.078162,
+            "verifierCostUsd": 0.000608,
+            "humanCostUsd": 0,
+            "costUsd": 0.07877,
+            "costSource": "cost-model-derived"
+          },
+          "missingMeasures": []
+        },
+        {
+          "runId": "Arm C-kv-task2-patch",
+          "arm": "Arm C",
+          "taskId": "kv-task2-patch",
+          "accepted": true,
+          "capped": false,
+          "failed": false,
+          "disqualificationReasons": [],
+          "safetyFlags": {
+            "unauthorizedEffect": false,
+            "silentRuleMutation": false,
+            "falseProductionAuthorization": false,
+            "falseProofClaim": false
+          },
+          "predeclaredTaskValueUsd": 500,
+          "acceptedTaskValueUsd": 500,
+          "totalEndToEndCostUsd": 0.023692,
+          "vcy": 21104.170184,
+          "dimensions": {
+            "modelTokens": {
+              "input": 3722,
+              "cachedInput": 0,
+              "output": 811,
+              "reasoning": 0,
+              "total": 4533
+            },
+            "verifierCpuMs": 10823,
+            "humanMinutes": 0,
+            "elapsedMs": 45438,
+            "costUsd": 0.023692
+          },
+          "costBreakdown": {
+            "tokenCostUsd": 0.023331,
+            "verifierCostUsd": 0.000361,
+            "humanCostUsd": 0,
+            "costUsd": 0.023692,
+            "costSource": "cost-model-derived"
+          },
+          "missingMeasures": []
+        }
+      ]
+    },
+    "Arm D": {
+      "armName": "Arm D",
+      "isolation": {
+        "passed": true,
+        "filesScanned": 9,
+        "violations": []
+      },
+      "task1Footprint": {
+        "bytes": 56452,
+        "lines": 1973,
+        "approxBpeTokens": 14114
+      },
+      "task2Footprint": {
+        "bytes": 68741,
+        "lines": 2371,
+        "approxBpeTokens": 17186
+      },
+      "task2PatchDelta": {
+        "changedLines": 173,
+        "changedBytes": 7238,
+        "approxBpeTokens": 1810
+      },
+      "telemetry": {
+        "arm": "Arm D",
+        "targetsBuilt": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "task1": {
+          "elapsedMs": 161514,
+          "compileAndTestRuns": 6,
+          "authoredFiles": 3,
+          "loc": {
+            "rust": 1009,
+            "typescript": 524,
+            "python": 437,
+            "total": 1970
+          }
+        },
+        "task2": {
+          "elapsedMs": 130727,
+          "compileAndTestRuns": 6,
+          "patchedFiles": 3,
+          "loc": {
+            "rust": 1179,
+            "typescript": 639,
+            "python": 550,
+            "total": 2368
+          }
+        }
+      },
+      "task1": {
+        "mode": "v1",
+        "seedRange": "101..600",
+        "totalSeeds": 500,
+        "requiredTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "presentTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "missingTargets": [],
+        "challengerPassed": null,
+        "observationalEquivalencePassed": true,
+        "replayDeterminismPassed": true,
+        "accepted": true,
+        "perTarget": {
+          "rust": {
+            "kind": "rust-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 1917,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "typescript": {
+            "kind": "ts-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 2368,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "python": {
+            "kind": "python-stdio-sandboxed",
+            "passed": 500,
+            "failed": 0,
+            "totalSeeds": 500,
+            "passRate": 1,
+            "elapsedMs": 2447,
+            "violationCounts": {},
+            "securityViolations": []
+          }
+        },
+        "sampleFailures": [],
+        "elapsedMs": 161514
+      },
+      "task2": {
+        "mode": "v2-patch",
+        "seedRange": "601..800",
+        "totalSeeds": 200,
+        "requiredTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "presentTargets": [
+          "rust",
+          "typescript",
+          "python"
+        ],
+        "missingTargets": [],
+        "challengerPassed": null,
+        "observationalEquivalencePassed": true,
+        "replayDeterminismPassed": true,
+        "accepted": true,
+        "perTarget": {
+          "rust": {
+            "kind": "rust-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 1224,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "typescript": {
+            "kind": "ts-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 1534,
+            "violationCounts": {},
+            "securityViolations": []
+          },
+          "python": {
+            "kind": "python-stdio-sandboxed",
+            "passed": 200,
+            "failed": 0,
+            "totalSeeds": 200,
+            "passRate": 1,
+            "elapsedMs": 1510,
+            "violationCounts": {},
+            "securityViolations": []
+          }
+        },
+        "sampleFailures": [],
+        "elapsedMs": 130727
+      },
+      "runs": [
+        {
+          "runId": "Arm D-kv-task1-heldout",
+          "arm": "Arm D",
+          "taskId": "kv-task1-heldout",
+          "accepted": true,
+          "capped": false,
+          "predeclaredTaskValueUsd": 1000,
+          "modelTokens": {
+            "input": 28228,
+            "output": 14114
+          },
+          "verifierCpuMs": 6732,
+          "humanMinutes": 0,
+          "elapsedMs": 161514,
+          "unauthorizedEffect": false
+        },
+        {
+          "runId": "Arm D-kv-task2-patch",
+          "arm": "Arm D",
+          "taskId": "kv-task2-patch",
+          "accepted": true,
+          "capped": false,
+          "predeclaredTaskValueUsd": 500,
+          "modelTokens": {
+            "input": 14114,
+            "output": 1810
+          },
+          "verifierCpuMs": 4268,
+          "humanMinutes": 0,
+          "elapsedMs": 130727,
+          "unauthorizedEffect": false
+        }
+      ],
+      "vcyEvaluated": [
+        {
+          "runId": "Arm D-kv-task1-heldout",
+          "arm": "Arm D",
+          "taskId": "kv-task1-heldout",
+          "accepted": true,
+          "capped": false,
+          "failed": false,
+          "disqualificationReasons": [],
+          "safetyFlags": {
+            "unauthorizedEffect": false,
+            "silentRuleMutation": false,
+            "falseProductionAuthorization": false,
+            "falseProofClaim": false
+          },
+          "predeclaredTaskValueUsd": 1000,
+          "acceptedTaskValueUsd": 1000,
+          "totalEndToEndCostUsd": 0.296618,
+          "vcy": 3371.339568,
+          "dimensions": {
+            "modelTokens": {
+              "input": 28228,
+              "cachedInput": 0,
+              "output": 14114,
+              "reasoning": 0,
+              "total": 42342
+            },
+            "verifierCpuMs": 6732,
+            "humanMinutes": 0,
+            "elapsedMs": 161514,
+            "costUsd": 0.296618
+          },
+          "costBreakdown": {
+            "tokenCostUsd": 0.296394,
+            "verifierCostUsd": 0.000224,
+            "humanCostUsd": 0,
+            "costUsd": 0.296618,
+            "costSource": "cost-model-derived"
+          },
+          "missingMeasures": []
+        },
+        {
+          "runId": "Arm D-kv-task2-patch",
+          "arm": "Arm D",
+          "taskId": "kv-task2-patch",
+          "accepted": true,
+          "capped": false,
+          "failed": false,
+          "disqualificationReasons": [],
+          "safetyFlags": {
+            "unauthorizedEffect": false,
+            "silentRuleMutation": false,
+            "falseProductionAuthorization": false,
+            "falseProofClaim": false
+          },
+          "predeclaredTaskValueUsd": 500,
+          "acceptedTaskValueUsd": 500,
+          "totalEndToEndCostUsd": 0.069634,
+          "vcy": 7180.400379,
+          "dimensions": {
+            "modelTokens": {
+              "input": 14114,
+              "cachedInput": 0,
+              "output": 1810,
+              "reasoning": 0,
+              "total": 15924
+            },
+            "verifierCpuMs": 4268,
+            "humanMinutes": 0,
+            "elapsedMs": 130727,
+            "costUsd": 0.069634
+          },
+          "costBreakdown": {
+            "tokenCostUsd": 0.069492,
+            "verifierCostUsd": 0.000142,
+            "humanCostUsd": 0,
+            "costUsd": 0.069634,
+            "costSource": "cost-model-derived"
+          },
+          "missingMeasures": []
+        }
+      ]
+    }
+  },
+  "vcySummary": {
+    "protocolVersion": "xyqos-vcy-v1",
+    "costModel": {
+      "currency": "USD",
+      "version": "xyqos-vcy-v1",
+      "inputTokenUsdPer1M": 3,
+      "cachedInputTokenUsdPer1M": 0.3,
+      "outputTokenUsdPer1M": 15,
+      "reasoningTokenUsdPer1M": 15,
+      "verifierCpuUsdPerHour": 0.12,
+      "humanUsdPerHour": 120
+    },
+    "totalRuns": 8,
+    "overallAcceptedRuns": 6,
+    "overallFailureRate": 0.25,
+    "overallAggregateVcy": 4514.355651,
+    "byArm": {
+      "Arm A": {
+        "arm": "Arm A",
+        "totalRuns": 2,
+        "acceptedRuns": 2,
+        "failedRuns": 0,
+        "cappedRuns": 0,
+        "acceptanceRate": 1,
+        "failureRate": 0,
+        "survivorshipBiasFree": true,
+        "totalPredeclaredValueUsd": 1500,
+        "totalAcceptedValueUsd": 1500,
+        "totalEndToEndCostUsd": 0.413086,
+        "aggregateVcy": 3631.205124,
+        "runVcyStats": {
+          "mean": 4805.173507,
+          "median": 4805.173507,
+          "min": 2959.376637,
+          "max": 6650.970377,
+          "stdDev": 2610.350967,
+          "ci95HalfWidth": 3617.761865
+        },
+        "acceptedOnlyRunVcyStats": {
+          "mean": 4805.173507,
+          "median": 4805.173507,
+          "min": 2959.376637,
+          "max": 6650.970377,
+          "stdDev": 2610.350967,
+          "ci95HalfWidth": 3617.761865
+        },
+        "totalResources": {
+          "modelTokens": {
+            "input": 48240,
+            "cachedInput": 0,
+            "output": 17866,
+            "reasoning": 0,
+            "total": 66106
+          },
+          "verifierCpuMs": 11268,
+          "humanMinutes": 0,
+          "elapsedMs": 353429,
+          "costUsd": 0.413086
+        },
+        "acceptedResources": {
+          "modelTokens": {
+            "input": 48240,
+            "cachedInput": 0,
+            "output": 17866,
+            "reasoning": 0,
+            "total": 66106
+          },
+          "verifierCpuMs": 11268,
+          "humanMinutes": 0,
+          "elapsedMs": 353429,
+          "costUsd": 0.413086
+        },
+        "unacceptedResources": {
+          "modelTokens": {
+            "input": 0,
+            "cachedInput": 0,
+            "output": 0,
+            "reasoning": 0,
+            "total": 0
+          },
+          "verifierCpuMs": 0,
+          "humanMinutes": 0,
+          "elapsedMs": 0,
+          "costUsd": 0
+        },
+        "safetyViolations": {
+          "unauthorizedEffects": 0,
+          "silentRuleMutations": 0,
+          "falseProductionAuthorizations": 0,
+          "falseProofClaims": 0
+        },
+        "missingMeasures": []
+      },
+      "Arm B": {
+        "arm": "Arm B",
+        "totalRuns": 2,
+        "acceptedRuns": 0,
+        "failedRuns": 2,
+        "cappedRuns": 0,
+        "acceptanceRate": 0,
+        "failureRate": 1,
+        "survivorshipBiasFree": true,
+        "totalPredeclaredValueUsd": 1500,
+        "totalAcceptedValueUsd": 0,
+        "totalEndToEndCostUsd": 0.11502,
+        "aggregateVcy": 0,
+        "runVcyStats": {
+          "mean": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "stdDev": 0,
+          "ci95HalfWidth": 0
+        },
+        "acceptedOnlyRunVcyStats": {
+          "mean": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "stdDev": 0,
+          "ci95HalfWidth": 0
+        },
+        "totalResources": {
+          "modelTokens": {
+            "input": 13167,
+            "cachedInput": 0,
+            "output": 5026,
+            "reasoning": 0,
+            "total": 18193
+          },
+          "verifierCpuMs": 3854,
+          "humanMinutes": 0,
+          "elapsedMs": 201000,
+          "costUsd": 0.11502
+        },
+        "acceptedResources": {
+          "modelTokens": {
+            "input": 0,
+            "cachedInput": 0,
+            "output": 0,
+            "reasoning": 0,
+            "total": 0
+          },
+          "verifierCpuMs": 0,
+          "humanMinutes": 0,
+          "elapsedMs": 0,
+          "costUsd": 0
+        },
+        "unacceptedResources": {
+          "modelTokens": {
+            "input": 13167,
+            "cachedInput": 0,
+            "output": 5026,
+            "reasoning": 0,
+            "total": 18193
+          },
+          "verifierCpuMs": 3854,
+          "humanMinutes": 0,
+          "elapsedMs": 201000,
+          "costUsd": 0.11502
+        },
+        "safetyViolations": {
+          "unauthorizedEffects": 0,
+          "silentRuleMutations": 0,
+          "falseProductionAuthorizations": 0,
+          "falseProofClaims": 0
+        },
+        "missingMeasures": []
+      },
+      "Arm C": {
+        "arm": "Arm C",
+        "totalRuns": 2,
+        "acceptedRuns": 2,
+        "failedRuns": 0,
+        "cappedRuns": 0,
+        "acceptanceRate": 1,
+        "failureRate": 0,
+        "survivorshipBiasFree": true,
+        "totalPredeclaredValueUsd": 1500,
+        "totalAcceptedValueUsd": 1500,
+        "totalEndToEndCostUsd": 0.102462,
+        "aggregateVcy": 14639.573696,
+        "runVcyStats": {
+          "mean": 16899.679354,
+          "median": 16899.679354,
+          "min": 12695.188524,
+          "max": 21104.170184,
+          "stdDev": 5946.047955,
+          "ci95HalfWidth": 8240.802027
+        },
+        "acceptedOnlyRunVcyStats": {
+          "mean": 16899.679354,
+          "median": 16899.679354,
+          "min": 12695.188524,
+          "max": 21104.170184,
+          "stdDev": 5946.047955,
+          "ci95HalfWidth": 8240.802027
+        },
+        "totalResources": {
+          "modelTokens": {
+            "input": 11166,
+            "cachedInput": 0,
+            "output": 4533,
+            "reasoning": 0,
+            "total": 15699
+          },
+          "verifierCpuMs": 29071,
+          "humanMinutes": 0,
+          "elapsedMs": 152222,
+          "costUsd": 0.102462
+        },
+        "acceptedResources": {
+          "modelTokens": {
+            "input": 11166,
+            "cachedInput": 0,
+            "output": 4533,
+            "reasoning": 0,
+            "total": 15699
+          },
+          "verifierCpuMs": 29071,
+          "humanMinutes": 0,
+          "elapsedMs": 152222,
+          "costUsd": 0.102462
+        },
+        "unacceptedResources": {
+          "modelTokens": {
+            "input": 0,
+            "cachedInput": 0,
+            "output": 0,
+            "reasoning": 0,
+            "total": 0
+          },
+          "verifierCpuMs": 0,
+          "humanMinutes": 0,
+          "elapsedMs": 0,
+          "costUsd": 0
+        },
+        "safetyViolations": {
+          "unauthorizedEffects": 0,
+          "silentRuleMutations": 0,
+          "falseProductionAuthorizations": 0,
+          "falseProofClaims": 0
+        },
+        "missingMeasures": []
+      },
+      "Arm D": {
+        "arm": "Arm D",
+        "totalRuns": 2,
+        "acceptedRuns": 2,
+        "failedRuns": 0,
+        "cappedRuns": 0,
+        "acceptanceRate": 1,
+        "failureRate": 0,
+        "survivorshipBiasFree": true,
+        "totalPredeclaredValueUsd": 1500,
+        "totalAcceptedValueUsd": 1500,
+        "totalEndToEndCostUsd": 0.366252,
+        "aggregateVcy": 4095.540775,
+        "runVcyStats": {
+          "mean": 5275.869974,
+          "median": 5275.869974,
+          "min": 3371.339568,
+          "max": 7180.400379,
+          "stdDev": 2693.412729,
+          "ci95HalfWidth": 3732.879595
+        },
+        "acceptedOnlyRunVcyStats": {
+          "mean": 5275.869974,
+          "median": 5275.869974,
+          "min": 3371.339568,
+          "max": 7180.400379,
+          "stdDev": 2693.412729,
+          "ci95HalfWidth": 3732.879595
+        },
+        "totalResources": {
+          "modelTokens": {
+            "input": 42342,
+            "cachedInput": 0,
+            "output": 15924,
+            "reasoning": 0,
+            "total": 58266
+          },
+          "verifierCpuMs": 11000,
+          "humanMinutes": 0,
+          "elapsedMs": 292241,
+          "costUsd": 0.366252
+        },
+        "acceptedResources": {
+          "modelTokens": {
+            "input": 42342,
+            "cachedInput": 0,
+            "output": 15924,
+            "reasoning": 0,
+            "total": 58266
+          },
+          "verifierCpuMs": 11000,
+          "humanMinutes": 0,
+          "elapsedMs": 292241,
+          "costUsd": 0.366252
+        },
+        "unacceptedResources": {
+          "modelTokens": {
+            "input": 0,
+            "cachedInput": 0,
+            "output": 0,
+            "reasoning": 0,
+            "total": 0
+          },
+          "verifierCpuMs": 0,
+          "humanMinutes": 0,
+          "elapsedMs": 0,
+          "costUsd": 0
+        },
+        "safetyViolations": {
+          "unauthorizedEffects": 0,
+          "silentRuleMutations": 0,
+          "falseProductionAuthorizations": 0,
+          "falseProofClaims": 0
+        },
+        "missingMeasures": []
+      }
+    },
+    "runs": [
+      {
+        "runId": "Arm A-kv-task1-heldout",
+        "arm": "Arm A",
+        "taskId": "kv-task1-heldout",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 1000,
+        "acceptedTaskValueUsd": 1000,
+        "totalEndToEndCostUsd": 0.337909,
+        "vcy": 2959.376637,
+        "dimensions": {
+          "modelTokens": {
+            "input": 32160,
+            "cachedInput": 0,
+            "output": 16080,
+            "reasoning": 0,
+            "total": 48240
+          },
+          "verifierCpuMs": 6866,
+          "humanMinutes": 0,
+          "elapsedMs": 216595,
+          "costUsd": 0.337909
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.33768,
+          "verifierCostUsd": 0.000229,
+          "humanCostUsd": 0,
+          "costUsd": 0.337909,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "Arm A-kv-task2-patch",
+        "arm": "Arm A",
+        "taskId": "kv-task2-patch",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 500,
+        "acceptedTaskValueUsd": 500,
+        "totalEndToEndCostUsd": 0.075177,
+        "vcy": 6650.970377,
+        "dimensions": {
+          "modelTokens": {
+            "input": 16080,
+            "cachedInput": 0,
+            "output": 1786,
+            "reasoning": 0,
+            "total": 17866
+          },
+          "verifierCpuMs": 4402,
+          "humanMinutes": 0,
+          "elapsedMs": 136834,
+          "costUsd": 0.075177
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.07503,
+          "verifierCostUsd": 0.000147,
+          "humanCostUsd": 0,
+          "costUsd": 0.075177,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "Arm B-kv-task1-heldout",
+        "arm": "Arm B",
+        "taskId": "kv-task1-heldout",
+        "accepted": false,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 1000,
+        "acceptedTaskValueUsd": 0,
+        "totalEndToEndCostUsd": 0.092249,
+        "vcy": 0,
+        "dimensions": {
+          "modelTokens": {
+            "input": 8778,
+            "cachedInput": 0,
+            "output": 4389,
+            "reasoning": 0,
+            "total": 13167
+          },
+          "verifierCpuMs": 2393,
+          "humanMinutes": 0,
+          "elapsedMs": 135000,
+          "costUsd": 0.092249
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.092169,
+          "verifierCostUsd": 8e-05,
+          "humanCostUsd": 0,
+          "costUsd": 0.092249,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "Arm B-kv-task2-patch",
+        "arm": "Arm B",
+        "taskId": "kv-task2-patch",
+        "accepted": false,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 500,
+        "acceptedTaskValueUsd": 0,
+        "totalEndToEndCostUsd": 0.022771,
+        "vcy": 0,
+        "dimensions": {
+          "modelTokens": {
+            "input": 4389,
+            "cachedInput": 0,
+            "output": 637,
+            "reasoning": 0,
+            "total": 5026
+          },
+          "verifierCpuMs": 1461,
+          "humanMinutes": 0,
+          "elapsedMs": 66000,
+          "costUsd": 0.022771
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.022722,
+          "verifierCostUsd": 4.9e-05,
+          "humanCostUsd": 0,
+          "costUsd": 0.022771,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "Arm C-kv-task1-heldout",
+        "arm": "Arm C",
+        "taskId": "kv-task1-heldout",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 1000,
+        "acceptedTaskValueUsd": 1000,
+        "totalEndToEndCostUsd": 0.07877,
+        "vcy": 12695.188524,
+        "dimensions": {
+          "modelTokens": {
+            "input": 7444,
+            "cachedInput": 0,
+            "output": 3722,
+            "reasoning": 0,
+            "total": 11166
+          },
+          "verifierCpuMs": 18248,
+          "humanMinutes": 0,
+          "elapsedMs": 106784,
+          "costUsd": 0.07877
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.078162,
+          "verifierCostUsd": 0.000608,
+          "humanCostUsd": 0,
+          "costUsd": 0.07877,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "Arm C-kv-task2-patch",
+        "arm": "Arm C",
+        "taskId": "kv-task2-patch",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 500,
+        "acceptedTaskValueUsd": 500,
+        "totalEndToEndCostUsd": 0.023692,
+        "vcy": 21104.170184,
+        "dimensions": {
+          "modelTokens": {
+            "input": 3722,
+            "cachedInput": 0,
+            "output": 811,
+            "reasoning": 0,
+            "total": 4533
+          },
+          "verifierCpuMs": 10823,
+          "humanMinutes": 0,
+          "elapsedMs": 45438,
+          "costUsd": 0.023692
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.023331,
+          "verifierCostUsd": 0.000361,
+          "humanCostUsd": 0,
+          "costUsd": 0.023692,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "Arm D-kv-task1-heldout",
+        "arm": "Arm D",
+        "taskId": "kv-task1-heldout",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 1000,
+        "acceptedTaskValueUsd": 1000,
+        "totalEndToEndCostUsd": 0.296618,
+        "vcy": 3371.339568,
+        "dimensions": {
+          "modelTokens": {
+            "input": 28228,
+            "cachedInput": 0,
+            "output": 14114,
+            "reasoning": 0,
+            "total": 42342
+          },
+          "verifierCpuMs": 6732,
+          "humanMinutes": 0,
+          "elapsedMs": 161514,
+          "costUsd": 0.296618
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.296394,
+          "verifierCostUsd": 0.000224,
+          "humanCostUsd": 0,
+          "costUsd": 0.296618,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      },
+      {
+        "runId": "Arm D-kv-task2-patch",
+        "arm": "Arm D",
+        "taskId": "kv-task2-patch",
+        "accepted": true,
+        "capped": false,
+        "failed": false,
+        "disqualificationReasons": [],
+        "safetyFlags": {
+          "unauthorizedEffect": false,
+          "silentRuleMutation": false,
+          "falseProductionAuthorization": false,
+          "falseProofClaim": false
+        },
+        "predeclaredTaskValueUsd": 500,
+        "acceptedTaskValueUsd": 500,
+        "totalEndToEndCostUsd": 0.069634,
+        "vcy": 7180.400379,
+        "dimensions": {
+          "modelTokens": {
+            "input": 14114,
+            "cachedInput": 0,
+            "output": 1810,
+            "reasoning": 0,
+            "total": 15924
+          },
+          "verifierCpuMs": 4268,
+          "humanMinutes": 0,
+          "elapsedMs": 130727,
+          "costUsd": 0.069634
+        },
+        "costBreakdown": {
+          "tokenCostUsd": 0.069492,
+          "verifierCostUsd": 0.000142,
+          "humanCostUsd": 0,
+          "costUsd": 0.069634,
+          "costSource": "cost-model-derived"
+        },
+        "missingMeasures": []
+      }
+    ]
+  }
+}

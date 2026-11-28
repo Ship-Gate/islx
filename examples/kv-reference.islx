@@ -1,0 +1,650 @@
+domain IslxKV {
+  version: "1.0.0"
+
+  entity KvEntry {
+    key: String [unique]
+    value: String
+    version: Int
+    expiresAtMs: Int?
+    exists: Boolean
+
+    invariants {
+      version >= 0
+    }
+
+    lifecycle {
+      absent -> live
+      live -> live
+      live -> deleted
+      live -> expired
+      deleted -> live
+      expired -> live
+    }
+  }
+
+  entity VersionWatermark {
+    key: String [unique]
+    maxVersion: Int
+
+    invariants {
+      maxVersion >= 0
+    }
+  }
+
+  entity KvScanResult {
+    totalMatched: Int
+
+    invariants {
+      totalMatched >= 0
+    }
+  }
+
+  behavior PutEntry [effects: "writeJournal"] {
+    description: "Store a key-value entry atomically with optional CAS expectedVersion, optional TTL expiration, monotonic version watermark assignment, and durable writeJournal persistence."
+
+    input {
+      key: String
+      value: String
+      nowMs: Int
+      ttlMs: Int?
+      expectedVersion: Int?
+    }
+
+    output {
+      success: KvEntry
+    }
+
+    preconditions {
+      input.key != ""
+      input.nowMs >= 0
+    }
+
+    postconditions {
+      success implies {
+        result.status == old(expected.status)
+        result.version >= 1
+        result.version == old(expected.version)
+        all(VersionWatermark, w => w.maxVersion >= old(w.maxVersion))
+        all(KvEntry, e => e.exists implies e.version >= 1)
+        all(KvEntry, e => (e.exists and e.expiresAtMs != null) implies e.expiresAtMs > input.nowMs)
+        count(KvEntry, e => e.key == input.key and e.exists) == 1
+      }
+    }
+  }
+
+  behavior GetEntry {
+    description: "Read a key at logical timestamp nowMs, hiding deleted or expired entries (nowMs >= expiresAtMs) while preserving monotonic maxVersion."
+
+    input {
+      key: String
+      nowMs: Int
+    }
+
+    output {
+      success: KvEntry
+    }
+
+    preconditions {
+      input.key != ""
+      input.nowMs >= 0
+    }
+
+    postconditions {
+      success implies {
+        result.status == old(expected.status)
+        result.found == old(expected.found)
+        all(KvEntry, e => (e.exists and e.expiresAtMs != null) implies e.expiresAtMs > input.nowMs)
+        all(VersionWatermark, w => w.maxVersion >= old(w.maxVersion))
+      }
+    }
+  }
+
+  behavior DeleteEntry [effects: "writeJournal"] {
+    description: "Delete a live key with optional CAS expectedVersion while preserving its monotonic VersionWatermark across deletes to prevent ABA version reuse."
+
+    input {
+      key: String
+      nowMs: Int
+      expectedVersion: Int?
+    }
+
+    output {
+      success: VersionWatermark
+    }
+
+    preconditions {
+      input.key != ""
+      input.nowMs >= 0
+    }
+
+    postconditions {
+      success implies {
+        result.status == old(expected.status)
+        result.maxVersion >= old(watermark.maxVersion)
+        all(VersionWatermark, w => w.maxVersion >= old(w.maxVersion))
+      }
+    }
+  }
+
+  behavior ScanPrefix {
+    description: "Scan lexicographically sorted live entries matching prefix at nowMs up to limit."
+
+    input {
+      prefix: String
+      nowMs: Int
+      limit: Int?
+    }
+
+    output {
+      success: KvScanResult
+    }
+
+    preconditions {
+      input.nowMs >= 0
+    }
+
+    postconditions {
+      success implies {
+        result.totalMatched >= 0
+        all(KvEntry, e => (e.exists and e.expiresAtMs != null) implies e.expiresAtMs > input.nowMs)
+      }
+    }
+  }
+
+  behavior CompactStore [effects: "writeJournal"] {
+    description: "Purge deleted and expired entries from durable storage while strictly preserving all monotonic VersionWatermark records."
+
+    input {
+      nowMs: Int
+    }
+
+    output {
+      success: KvScanResult
+    }
+
+    preconditions {
+      input.nowMs >= 0
+    }
+
+    postconditions {
+      success implies {
+        result.status == "compacted"
+        result.purgedKeys >= 0
+        result.liveKeys >= 0
+        result.liveKeys == old(expected.liveKeys)
+        all(VersionWatermark, w => w.maxVersion >= old(w.maxVersion))
+        all(KvEntry, e => e.exists implies e.version >= 1)
+      }
+    }
+  }
+
+  behavior RecoverStore [effects: "readJournal"] {
+    description: "Restore durable entries and monotonic version watermarks from readJournal after a crash or restart."
+
+    input {
+      nowMs: Int?
+    }
+
+    output {
+      success: KvScanResult
+    }
+
+    postconditions {
+      success implies {
+        all(VersionWatermark, w => w.maxVersion >= 0)
+      }
+    }
+  }
+
+  invariants KvIntegrity {
+    all(VersionWatermark, w => w.maxVersion >= old(w.maxVersion))
+    all(KvEntry, e => e.exists implies e.version >= 1)
+  }
+}
+
+implementation {
+  state entries = {};
+  state maxVersions = {};
+
+  fn is_valid_key(k) {
+    return is_str(k) && str_len(k) > 0;
+  }
+
+  fn is_valid_now(nowMs) {
+    return is_int(nowMs) && nowMs >= 0;
+  }
+
+  fn is_live(rec, nowMs) {
+    if (rec === null) {
+      return false;
+    }
+    if (rec.expiresAtMs !== null && nowMs >= rec.expiresAtMs) {
+      return false;
+    }
+    return true;
+  }
+
+  fn current_live_version(key, nowMs) {
+    if (!has_key(entries, key)) {
+      return 0;
+    }
+    let rec = entries[key];
+    if (!is_live(rec, nowMs)) {
+      return 0;
+    }
+    return rec.version;
+  }
+
+  fn get_max_version(key) {
+    if (has_key(maxVersions, key)) {
+      return maxVersions[key];
+    }
+    return 0;
+  }
+
+  fn starts_with(s, prefix) {
+    let plen = str_len(prefix);
+    if (str_len(s) < plen) {
+      return false;
+    }
+    let mut i = 0;
+    while (i < plen) {
+      if (s[i] !== prefix[i]) {
+        return false;
+      }
+      i = i + 1;
+    }
+    return true;
+  }
+
+  fn persist_snapshot(nextEntries, nextMaxVersions) effects { writeJournal } {
+    let res = perform writeJournal({
+      data: {
+        entries: nextEntries,
+        maxVersions: nextMaxVersions
+      }
+    });
+    return is_obj(res) && res.ok === true;
+  }
+
+  export fn put(params) effects { writeJournal } {
+    if (!is_obj(params)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "key")) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!is_valid_key(params.key)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "value") || !is_str(params.value)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "nowMs")) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!is_valid_now(params.nowMs)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+
+    let key = params.key;
+    let value = params.value;
+    let nowMs = params.nowMs;
+
+    let mut expiresAtMs = null;
+    if (has_key(params, "ttlMs") && params.ttlMs !== null) {
+      if (!is_int(params.ttlMs) || params.ttlMs <= 0) {
+        return { ok: false, status: "rejected", code: "invalid" };
+      }
+      expiresAtMs = nowMs + params.ttlMs;
+    }
+
+    let mut expectedVersion = null;
+    if (has_key(params, "expectedVersion") && params.expectedVersion !== null) {
+      if (!is_int(params.expectedVersion) || params.expectedVersion < 0) {
+        return { ok: false, status: "rejected", code: "invalid" };
+      }
+      expectedVersion = params.expectedVersion;
+    }
+
+    let curVer = current_live_version(key, nowMs);
+    if (expectedVersion !== null && curVer !== expectedVersion) {
+      return {
+        ok: false,
+        status: "conflict",
+        code: "cas-mismatch",
+        key: key,
+        currentVersion: curVer
+      };
+    }
+
+    let nextVer = get_max_version(key) + 1;
+    let nextEntries = clone(entries);
+    let nextMaxVersions = clone(maxVersions);
+
+    nextEntries[key] = {
+      value: value,
+      version: nextVer,
+      expiresAtMs: expiresAtMs
+    };
+    nextMaxVersions[key] = nextVer;
+
+    let committed = persist_snapshot(nextEntries, nextMaxVersions);
+    if (!committed) {
+      return {
+        ok: false,
+        status: "crashed",
+        code: "crash-before-commit",
+        key: key
+      };
+    }
+
+    entries = nextEntries;
+    maxVersions = nextMaxVersions;
+
+    return {
+      ok: true,
+      status: "stored",
+      key: key,
+      version: nextVer,
+      expiresAtMs: expiresAtMs
+    };
+  }
+
+  export fn get(params) {
+    if (!is_obj(params)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "key")) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!is_valid_key(params.key)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "nowMs")) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!is_valid_now(params.nowMs)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+
+    let key = params.key;
+    let nowMs = params.nowMs;
+    let maxVer = get_max_version(key);
+
+    if (!has_key(entries, key)) {
+      return {
+        ok: true,
+        status: "not_found",
+        found: false,
+        key: key,
+        currentVersion: 0,
+        maxVersion: maxVer
+      };
+    }
+
+    let rec = entries[key];
+    if (!is_live(rec, nowMs)) {
+      return {
+        ok: true,
+        status: "not_found",
+        found: false,
+        key: key,
+        currentVersion: 0,
+        maxVersion: maxVer
+      };
+    }
+
+    return {
+      ok: true,
+      status: "found",
+      found: true,
+      key: key,
+      value: rec.value,
+      version: rec.version,
+      expiresAtMs: rec.expiresAtMs
+    };
+  }
+
+  export fn del(params) effects { writeJournal } {
+    if (!is_obj(params)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "key")) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!is_valid_key(params.key)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "nowMs")) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!is_valid_now(params.nowMs)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+
+    let key = params.key;
+    let nowMs = params.nowMs;
+
+    let mut expectedVersion = null;
+    if (has_key(params, "expectedVersion") && params.expectedVersion !== null) {
+      if (!is_int(params.expectedVersion) || params.expectedVersion < 0) {
+        return { ok: false, status: "rejected", code: "invalid" };
+      }
+      expectedVersion = params.expectedVersion;
+    }
+
+    let curVer = current_live_version(key, nowMs);
+    if (expectedVersion !== null && curVer !== expectedVersion) {
+      return {
+        ok: false,
+        status: "conflict",
+        code: "cas-mismatch",
+        key: key,
+        currentVersion: curVer
+      };
+    }
+
+    let maxVer = get_max_version(key);
+    if (curVer === 0) {
+      return {
+        ok: true,
+        status: "not_found",
+        deleted: false,
+        key: key,
+        maxVersion: maxVer
+      };
+    }
+
+    let nextEntries = clone(entries);
+    let nextMaxVersions = clone(maxVersions);
+    delete_key(nextEntries, key);
+
+    let committed = persist_snapshot(nextEntries, nextMaxVersions);
+    if (!committed) {
+      return {
+        ok: false,
+        status: "crashed",
+        code: "crash-before-commit",
+        key: key
+      };
+    }
+
+    entries = nextEntries;
+    maxVersions = nextMaxVersions;
+
+    return {
+      ok: true,
+      status: "deleted",
+      deleted: true,
+      key: key,
+      deletedVersion: curVer,
+      maxVersion: maxVer
+    };
+  }
+
+  export fn scan(params) {
+    if (!is_obj(params)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "prefix") || !is_str(params.prefix)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "nowMs")) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!is_valid_now(params.nowMs)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+
+    let mut limit = 100;
+    if (has_key(params, "limit") && params.limit !== null) {
+      if (!is_int(params.limit) || params.limit < 0) {
+        return { ok: false, status: "rejected", code: "invalid" };
+      }
+      limit = params.limit;
+    }
+
+    let prefix = params.prefix;
+    let nowMs = params.nowMs;
+    let allKeys = keys(entries);
+    let n = len(allKeys);
+
+    let items = [];
+    let mut totalMatched = 0;
+    let mut i = 0;
+
+    while (i < n) {
+      let k = allKeys[i];
+      if (starts_with(k, prefix)) {
+        let rec = entries[k];
+        if (is_live(rec, nowMs)) {
+          totalMatched = totalMatched + 1;
+          if (len(items) < limit) {
+            push(items, {
+              key: k,
+              value: rec.value,
+              version: rec.version,
+              expiresAtMs: rec.expiresAtMs
+            });
+          }
+        }
+      }
+      i = i + 1;
+    }
+
+    return {
+      ok: true,
+      status: "ok",
+      items: items,
+      totalMatched: totalMatched
+    };
+  }
+
+  export fn compact(params) effects { writeJournal } {
+    if (!is_obj(params)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!has_key(params, "nowMs")) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+    if (!is_valid_now(params.nowMs)) {
+      return { ok: false, status: "rejected", code: "invalid" };
+    }
+
+    let nowMs = params.nowMs;
+    let allKeys = keys(entries);
+    let n = len(allKeys);
+    let nextEntries = {};
+    let nextMaxVersions = clone(maxVersions);
+
+    let mut purgedKeys = 0;
+    let mut liveKeys = 0;
+    let mut i = 0;
+
+    while (i < n) {
+      let k = allKeys[i];
+      let rec = entries[k];
+      if (is_live(rec, nowMs)) {
+        nextEntries[k] = clone(rec);
+        liveKeys = liveKeys + 1;
+      } else {
+        purgedKeys = purgedKeys + 1;
+      }
+      i = i + 1;
+    }
+
+    let committed = persist_snapshot(nextEntries, nextMaxVersions);
+    if (!committed) {
+      return {
+        ok: false,
+        status: "crashed",
+        code: "crash-before-commit"
+      };
+    }
+
+    entries = nextEntries;
+    maxVersions = nextMaxVersions;
+
+    return {
+      ok: true,
+      status: "compacted",
+      purgedKeys: purgedKeys,
+      liveKeys: liveKeys
+    };
+  }
+
+  export fn recover(params) effects { readJournal } {
+    let snap = perform readJournal({});
+    if (is_obj(snap)) {
+      let mut nextEntries = {};
+      let mut nextMaxVersions = {};
+      if (has_key(snap, "entries") && is_obj(snap.entries)) {
+        nextEntries = clone(snap.entries);
+      }
+      if (has_key(snap, "maxVersions") && is_obj(snap.maxVersions)) {
+        nextMaxVersions = clone(snap.maxVersions);
+      }
+      entries = nextEntries;
+      maxVersions = nextMaxVersions;
+    } else {
+      entries = {};
+      maxVersions = {};
+    }
+    return { ok: true };
+  }
+
+  export fn inspectState(params) {
+    let mut nowMs = 0;
+    if (is_obj(params) && has_key(params, "nowMs") && params.nowMs !== null) {
+      let validNow = is_valid_now(params.nowMs);
+      if (!validNow) {
+        return { ok: false, status: "rejected", code: "invalid" };
+      }
+      nowMs = params.nowMs;
+    }
+
+    let allKeys = keys(entries);
+    let n = len(allKeys);
+    let liveEntries = {};
+    let mut i = 0;
+
+    while (i < n) {
+      let k = allKeys[i];
+      let rec = entries[k];
+      if (is_live(rec, nowMs)) {
+        liveEntries[k] = {
+          value: rec.value,
+          version: rec.version,
+          expiresAtMs: rec.expiresAtMs
+        };
+      }
+      i = i + 1;
+    }
+
+    return {
+      liveEntries: liveEntries,
+      maxVersions: clone(maxVersions)
+    };
+  }
+}

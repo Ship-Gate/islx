@@ -1,0 +1,62 @@
+{
+  "schema": "islx.ecosystem-dogfood-report/v1",
+  "islxVersion": "2.1.0",
+  "generatedAt": "2026-11-28T00:50:48.268Z",
+  "ok": true,
+  "summary": {
+    "ecosystemsVerified": 3,
+    "ecosystemsTotal": 3,
+    "realProductionFilesHashed": 14,
+    "realProductionLinesScanned": 3484,
+    "jargonaut": {
+      "ok": true,
+      "mcpToolsCount": 8,
+      "absorbedStatus": "DECISIONS_REQUIRED",
+      "smtTier": "PROVEN_DUAL_SMT",
+      "unauthorizedVerdict": "NO_SHIP",
+      "authorizedVerdict": "SHIP",
+      "wasmBytesLength": 396,
+      "seatbeltExecuted": true,
+      "seatbeltBitExactParity": true
+    },
+    "guardefi": {
+      "ok": true,
+      "smtTierV1": "PROVEN_DUAL_SMT",
+      "smtTierV2Safe": "PROVEN_DUAL_SMT",
+      "nonVacuityV1": "5/5",
+      "nonVacuityV2Safe": "5/5",
+      "solcVersion": "0.8.20+commit.a1b79de6.Darwin.appleclang",
+      "evmBytecodeBytes": 17157,
+      "safeUpgradeVerdict": "SHIP",
+      "adversarialUpgradeVerdict": "NO_SHIP"
+    },
+    "wholestack": {
+      "ok": true,
+      "smtTier": "PROVEN_DUAL_SMT",
+      "postgresTables": 3,
+      "postgresCheckConstraints": 9,
+      "tscStrictExitCode": 0,
+      "tscVersion": "Version 5.9.3",
+      "wasmBytesLength": 545,
+      "wasmKernelParity": "100/100"
+    }
+  },
+  "totalElapsedMs": 3600.91,
+  "ecosystems": {
+    "jargonaut": {
+      "ecosystem": "jargonaut-desktop",
+      "elapsedMs": 1596.4,
+      "ok": true
+    },
+    "guardefi": {
+      "ecosystem": "guardefi-v2",
+      "elapsedMs": 1405.39,
+      "ok": true
+    },
+    "wholestack": {
+      "ecosystem": "wholestack-core",
+      "elapsedMs": 597.55,
+      "ok": true
+    }
+  }
+}

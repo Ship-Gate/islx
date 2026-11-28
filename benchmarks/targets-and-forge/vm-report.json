@@ -1,0 +1,188 @@
+{
+  "domain": "IslxVM",
+  "graphHash": "a813351c037fa48728c9a30a49db8f2316004a647ae95988bd769fce84ea6810",
+  "totalPrograms": 500,
+  "totalSeeds": 500,
+  "passedAll": true,
+  "observationalEquivalencePassed": true,
+  "replayDeterminismPassed": true,
+  "perRealization": {
+    "islx-kernel": {
+      "name": "islx-kernel",
+      "totalPrograms": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "violationCounts": {},
+      "elapsedMs": 5598
+    },
+    "codegen-rust": {
+      "name": "codegen-rust",
+      "totalPrograms": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "violationCounts": {},
+      "elapsedMs": 1677
+    },
+    "codegen-typescript": {
+      "name": "codegen-typescript",
+      "totalPrograms": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "violationCounts": {},
+      "elapsedMs": 1647
+    },
+    "codegen-python": {
+      "name": "codegen-python",
+      "totalPrograms": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "violationCounts": {},
+      "elapsedMs": 4685
+    },
+    "blind-rust": {
+      "name": "blind-rust",
+      "totalPrograms": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "violationCounts": {},
+      "elapsedMs": 1444
+    },
+    "blind-typescript": {
+      "name": "blind-typescript",
+      "totalPrograms": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "violationCounts": {},
+      "elapsedMs": 1527
+    },
+    "blind-python": {
+      "name": "blind-python",
+      "totalPrograms": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "violationCounts": {},
+      "elapsedMs": 1628
+    }
+  },
+  "corpusStats": {
+    "totalPrograms": 500,
+    "byCategory": {
+      "trap-fuel-exhausted": 1,
+      "trap-callstack-overflow": 1,
+      "trap-stack-underflow": 1,
+      "trap-stack-overflow": 1,
+      "trap-oob-memory-neg": 1,
+      "trap-oob-memory-high64": 1,
+      "trap-oob-memory-store64": 1,
+      "trap-oob-pc": 1,
+      "trap-div-by-zero": 1,
+      "trap-mod-by-zero": 1,
+      "trap-overflow-add": 1,
+      "wrap-overflow-add": 1,
+      "trap-overflow-sub": 1,
+      "trap-overflow-div-min": 1,
+      "wrap-overflow-div-min": 1,
+      "trap-overflow-neg-min": 1,
+      "wrap-overflow-neg-min": 1,
+      "trap-invalid-shift-neg": 1,
+      "trap-invalid-shift-64": 1,
+      "trap-invalid-opcode": 1,
+      "trap-corrupt-magic": 1,
+      "trap-corrupt-truncated-imm": 1,
+      "trap-unauthorized-syscall": 1,
+      "trap-invalid-local-idx": 1,
+      "algo-top-level-ret": 1,
+      "fuzz-random-valid": 53,
+      "algo-iter-factorial": 53,
+      "algo-rec-factorial": 53,
+      "algo-rec-fibonacci": 53,
+      "algo-insertion-sort": 53,
+      "algo-quicksort": 53,
+      "algo-sieve-primes": 53,
+      "algo-crc32-bytecode": 52,
+      "algo-nested-call-syscall": 52
+    },
+    "trapCounts": {
+      "fuel-exhausted": 1,
+      "callstack-overflow": 1,
+      "stack-bounds": 2,
+      "oob-memory": 3,
+      "oob-pc": 1,
+      "div-by-zero": 2,
+      "integer-overflow": 4,
+      "invalid-operand": 3,
+      "invalid-opcode": 1,
+      "corrupt-bytecode": 2,
+      "unauthorized-syscall": 1
+    }
+  },
+  "failures": [],
+  "sampleCapsule": {
+    "version": "islx-vm-witness-v1",
+    "domain": "IslxVM",
+    "seed": 1,
+    "graphHash": "a813351c037fa48728c9a30a49db8f2316004a647ae95988bd769fce84ea6810",
+    "category": "trap-fuel-exhausted",
+    "observableHash": "96f56bc8eb2dd4fb4710430b4874bc5e2e06ac1b8b0356db202c4d98edf478c3",
+    "pass": true,
+    "violations": []
+  },
+  "elapsedMs": 19004,
+  "releaseStatus": {
+    "status": "NO_SHIP",
+    "badge": "DEVELOPMENT ONLY / NO_SHIP",
+    "reasons": [
+      "DEVELOPMENT ONLY / NO_SHIP: missing cryptographic production deployment authorization (hasProductionAuth=false)",
+      "Normative decision approvals are not fully owner-signed (status=fixture-only)"
+    ],
+    "shipgateBridgeUsed": true,
+    "volitionBridgeUsed": true,
+    "graphHash": "a813351c037fa48728c9a30a49db8f2316004a647ae95988bd769fce84ea6810",
+    "shipgateVerdict": {
+      "verdict": {
+        "schemaVersion": "1",
+        "verdictId": "verdict_84a9f7cfb1cb47f0",
+        "projectId": "islx",
+        "projectVersion": 1,
+        "decision": "CONTRACT_INVALID",
+        "reasons": [
+          "missing_semantic_proof_coverage",
+          "release scope requires a semantic proof coverage manifest; none was supplied"
+        ],
+        "evidenceIds": [],
+        "issuedAt": "2026-11-27T12:54:09+00:00",
+        "contentHash": "c4aa43b96781c092b300af32b31fce9dc4a980b1f1e87016bfff7aeac62bae01",
+        "failurePacketId": "failpacket_7c6c40fc19044426",
+        "failurePacketHash": "ae8e3c836153177d7118fdfdc6c8c253f4436b6a142b81ee3d1c9a163861ccda",
+        "contractId": "islx:IslxVM:a813351c037f"
+      },
+      "failurePacket": {
+        "schemaVersion": "1",
+        "packetId": "failpacket_7c6c40fc19044426",
+        "projectId": "islx",
+        "projectVersion": 1,
+        "contractId": "islx:IslxVM:a813351c037f",
+        "decision": "CONTRACT_INVALID",
+        "clauseFailures": [],
+        "untestedCriticalClauseIds": [],
+        "inconclusiveEvidenceIds": [],
+        "contractAppearsIncomplete": true,
+        "undeclaredClauseIds": [
+          "contract:invalid"
+        ],
+        "recommendedRepairScope": "contract_escalation",
+        "highestSecurityImpact": "none",
+        "logPaths": [],
+        "assembledAt": "2026-11-27T12:54:09+00:00",
+        "contentHash": "ae8e3c836153177d7118fdfdc6c8c253f4436b6a142b81ee3d1c9a163861ccda"
+      }
+    }
+  }
+}

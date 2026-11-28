@@ -1,0 +1,357 @@
+domain IslxWasmKernels {
+  version: "1.0.0"
+
+  entity KernelResult {
+    value: Int
+    count: Int
+    checksum: Int
+    status: String
+
+    invariants {
+      count >= 0
+    }
+  }
+
+  entity WasmMemoryRegion {
+    baseOffset: Int
+    byteLength: Int
+    pageSizeBytes: Int
+
+    invariants {
+      baseOffset >= 0
+      byteLength >= 0
+      pageSizeBytes == 65536
+      baseOffset + byteLength <= pageSizeBytes
+    }
+  }
+
+  behavior ComputeFibonacci [effects: "pure-numeric"] {
+    description: "Iteratively compute the n-th Fibonacci number in 64-bit signed arithmetic."
+
+    input {
+      n: Int
+    }
+
+    output {
+      success: KernelResult
+    }
+
+    preconditions {
+      input.n >= 0
+      input.n <= 92
+    }
+
+    postconditions {
+      success implies {
+        result.value >= 0
+      }
+    }
+  }
+
+  behavior ComputeFactorial [effects: "pure-numeric"] {
+    description: "Recursively compute n! in 64-bit signed arithmetic."
+
+    input {
+      n: Int
+    }
+
+    output {
+      success: KernelResult
+    }
+
+    preconditions {
+      input.n >= 0
+      input.n <= 20
+    }
+
+    postconditions {
+      success implies {
+        result.value >= 1
+      }
+    }
+  }
+
+  behavior ComputeCrc32 [effects: "pure-numeric"] {
+    description: "Compute IEEE 802.3 CRC-32 checksum over linear memory bytes [0..len)."
+
+    input {
+      len: Int
+    }
+
+    output {
+      success: KernelResult
+    }
+
+    preconditions {
+      input.len >= 0
+      input.len <= 65536
+    }
+
+    postconditions {
+      success implies {
+        result.checksum >= 0
+      }
+    }
+  }
+
+  behavior SievePrimes [effects: "pure-numeric"] {
+    description: "Run Sieve of Eratosthenes in 64KiB linear memory and return the prime count <= limit."
+
+    input {
+      limit: Int
+    }
+
+    output {
+      success: KernelResult
+    }
+
+    preconditions {
+      input.limit >= 0
+      input.limit <= 65535
+    }
+
+    postconditions {
+      success implies {
+        result.count >= 0
+      }
+    }
+  }
+
+  behavior QuicksortI64 [effects: "pure-numeric"] {
+    description: "Sort an array of signed 64-bit integers in-place inside 64KiB linear memory at indices [lo..hi]."
+
+    input {
+      lo: Int
+      hi: Int
+    }
+
+    output {
+      success: KernelResult
+    }
+
+    preconditions {
+      input.lo >= 0
+      input.hi < 8192
+    }
+
+    postconditions {
+      success implies {
+        result.count >= 0
+      }
+    }
+  }
+
+  invariants WasmKernelSafety {
+    all(WasmMemoryRegion, m => m.pageSizeBytes == 65536 and m.baseOffset >= 0 and m.byteLength >= 0)
+    all(KernelResult, r => r.count >= 0)
+  }
+}
+
+implementation {
+  // 1. Iterative Fibonacci (exact i64 for n in [0, 92])
+  export fn fib_iter(n) {
+    let limit = i64(n);
+    if (limit <= 0n) {
+      return 0n;
+    }
+    if (limit === 1n) {
+      return 1n;
+    }
+    let mut a = 0n;
+    let mut b = 1n;
+    let mut i = 2n;
+    while (i <= limit) {
+      let next = a + b;
+      a = b;
+      b = next;
+      i = i + 1n;
+    }
+    return b;
+  }
+
+  // 2. Recursive Factorial (exact i64 for n in [0, 20])
+  export fn fact_rec(n) {
+    let k = i64(n);
+    if (k <= 1n) {
+      return 1n;
+    }
+    return k * fact_rec(k - 1n);
+  }
+
+  // 3. IEEE 802.3 CRC-32 over linear memory bytes [0..len)
+  export fn crc32_mem(len) {
+    let n = i64(len);
+    let mut crc = 4294967295n;
+    let mut i = 0n;
+    while (i < n) {
+      let byteVal = i64(wasm_load8_u(i));
+      crc = crc ^ byteVal;
+      let mut bit = 0n;
+      while (bit < 8n) {
+        if ((crc & 1n) !== 0n) {
+          crc = i64_ushr(crc, 1n) ^ 3988292384n;
+        } else {
+          crc = i64_ushr(crc, 1n);
+        }
+        bit = bit + 1n;
+      }
+      i = i + 1n;
+    }
+    return crc ^ 4294967295n;
+  }
+
+  // 4. Sieve of Eratosthenes in linear memory [0..limit], returns number of primes <= limit
+  export fn sieve_primes(limit) {
+    let n = i64(limit);
+    if (n < 2n) {
+      return 0n;
+    }
+    // Mark all entries [0..n] as candidate prime (1), 0 and 1 as composite (0)
+    let mut i = 0n;
+    while (i <= n) {
+      wasm_store8(i, 1n);
+      i = i + 1n;
+    }
+    wasm_store8(0n, 0n);
+    wasm_store8(1n, 0n);
+
+    let mut p = 2n;
+    while (p * p <= n) {
+      if (i64(wasm_load8_u(p)) !== 0n) {
+        let mut multiple = p * p;
+        while (multiple <= n) {
+          wasm_store8(multiple, 0n);
+          multiple = multiple + p;
+        }
+      }
+      p = p + 1n;
+    }
+
+    let mut count = 0n;
+    let mut k = 2n;
+    while (k <= n) {
+      if (i64(wasm_load8_u(k)) !== 0n) {
+        count = count + 1n;
+      }
+      k = k + 1n;
+    }
+    return count;
+  }
+
+  // Internal helper: Lomuto partition with midpoint pivot over i64 array in linear memory
+  fn partition_i64(lo, hi) {
+    let mid = lo + i64_ushr(hi - lo, 1n);
+    let midVal = wasm_load64(mid * 8n);
+    let hiVal = wasm_load64(hi * 8n);
+    wasm_store64(mid * 8n, hiVal);
+    wasm_store64(hi * 8n, midVal);
+
+    let pivot = wasm_load64(hi * 8n);
+    let mut storeIdx = lo;
+    let mut j = lo;
+    while (j < hi) {
+      let cur = wasm_load64(j * 8n);
+      if (cur <= pivot) {
+        let tmp = wasm_load64(storeIdx * 8n);
+        wasm_store64(storeIdx * 8n, cur);
+        wasm_store64(j * 8n, tmp);
+        storeIdx = storeIdx + 1n;
+      }
+      j = j + 1n;
+    }
+    let tmpEnd = wasm_load64(storeIdx * 8n);
+    wasm_store64(storeIdx * 8n, pivot);
+    wasm_store64(hi * 8n, tmpEnd);
+    return storeIdx;
+  }
+
+  // 5. In-place recursive Quicksort over i64 array in linear memory [lo..hi] (element indices)
+  export fn quicksort_i64(lo, hi) {
+    let l = i64(lo);
+    let h = i64(hi);
+    if (l >= h) {
+      if (l === h) {
+        return 1n;
+      }
+      return 0n;
+    }
+    let p = partition_i64(l, h);
+    if (p > l) {
+      quicksort_i64(l, p - 1n);
+    }
+    if (p < h) {
+      quicksort_i64(p + 1n, h);
+    }
+    return (h - l) + 1n;
+  }
+
+  // Linear memory utility helpers (shared across Kernel, Rust, TS, Python, and Wasm)
+  export fn mem_write8(addr, val) {
+    wasm_store8(i64(addr), i64(val));
+    return 0n;
+  }
+
+  export fn mem_read8(addr) {
+    return i64(wasm_load8_u(i64(addr)));
+  }
+
+  export fn mem_write64(addr, val) {
+    wasm_store64(i64(addr), i64(val));
+    return 0n;
+  }
+
+  export fn mem_read64(addr) {
+    return wasm_load64(i64(addr));
+  }
+
+  export fn fill_pattern_bytes(len, seed) {
+    let n = i64(len);
+    let mut s = i64(seed);
+    let mut i = 0n;
+    while (i < n) {
+      s = i64_wrap_add(i64_wrap_mul(s, 6364136223846793005n), 1442695040888963407n);
+      let b = i64_ushr(s, 24n) & 255n;
+      wasm_store8(i, b);
+      i = i + 1n;
+    }
+    return n;
+  }
+
+  export fn fill_i64_array(count, seed) {
+    let n = i64(count);
+    let mut s = i64(seed);
+    let mut i = 0n;
+    while (i < n) {
+      s = i64_wrap_add(i64_wrap_mul(s, 6364136223846793005n), 1442695040888963407n);
+      wasm_store64(i * 8n, s);
+      i = i + 1n;
+    }
+    return n;
+  }
+
+  export fn verify_sorted_i64(count) {
+    let n = i64(count);
+    let mut i = 1n;
+    while (i < n) {
+      let prev = wasm_load64((i - 1n) * 8n);
+      let cur = wasm_load64(i * 8n);
+      if (prev > cur) {
+        return 0n;
+      }
+      i = i + 1n;
+    }
+    return 1n;
+  }
+
+  export fn checksum_i64_array(count) {
+    let n = i64(count);
+    let mut acc = 1469598103934665603n;
+    let mut i = 0n;
+    while (i < n) {
+      let v = wasm_load64(i * 8n);
+      acc = i64_wrap_mul(acc ^ v, 1099511628211n);
+      i = i + 1n;
+    }
+    return acc;
+  }
+}

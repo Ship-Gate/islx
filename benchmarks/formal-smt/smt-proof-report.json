@@ -1,0 +1,283 @@
+{
+  "protocol": "islx-dual-smt-report/v1",
+  "solvers": {
+    "z3Available": true,
+    "z3Version": "4.16.0",
+    "cvc5Available": true,
+    "cvc5Version": "1.3.4"
+  },
+  "allDomainsProvenDualSmt": true,
+  "totalObligationsProven": 19,
+  "domainProofs": [
+    {
+      "name": "transfer",
+      "domain": "IslxLedger",
+      "graphHash": "7d55f0291b483898d139b2dc7c7037b6fc7064ad65a8940e2be15b8761709af6",
+      "ok": true,
+      "tier": "PROVEN_DUAL_SMT",
+      "totalObligations": 5,
+      "provenCount": 5,
+      "falsifiedCount": 0,
+      "unknownCount": 0,
+      "disagreementCount": 0,
+      "solverAgreement": true,
+      "elapsedMs": 21.36,
+      "obligations": [
+        {
+          "id": "ledger.submit.nonnegative-balances",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "ledger.submit.conservation-of-value",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "ledger.submit.exact-delta-accounting",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "ledger.webhook.idempotent-settlement-conservation",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "ledger.freeze.referential-safety",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        }
+      ]
+    },
+    {
+      "name": "codec",
+      "domain": "IslxCodec",
+      "graphHash": "2088b8afbdef7274496b2fea18b4ac1ecf6c2ed65457370c9f468024567f5970",
+      "ok": true,
+      "tier": "PROVEN_DUAL_SMT",
+      "totalObligations": 3,
+      "provenCount": 3,
+      "falsifiedCount": 0,
+      "unknownCount": 0,
+      "disagreementCount": 0,
+      "solverAgreement": true,
+      "elapsedMs": 12.99,
+      "obligations": [
+        {
+          "id": "codec.decode.memory-budget-safety",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "codec.encode.frame-header-bounds",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "codec.decode.checksum-and-length-preservation",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        }
+      ]
+    },
+    {
+      "name": "vm",
+      "domain": "IslxVM",
+      "graphHash": "a813351c037fa48728c9a30a49db8f2316004a647ae95988bd769fce84ea6810",
+      "ok": true,
+      "tier": "PROVEN_DUAL_SMT",
+      "totalObligations": 4,
+      "provenCount": 4,
+      "falsifiedCount": 0,
+      "unknownCount": 0,
+      "disagreementCount": 0,
+      "solverAgreement": true,
+      "elapsedMs": 15.31,
+      "obligations": [
+        {
+          "id": "vm.execute.fuel-budget-bound",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "vm.execute.call-depth-and-memory-bounds",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "vm.execute.i64-arithmetic-bounds",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "vm.execute.div-zero-and-min-neg1-safety",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        }
+      ]
+    },
+    {
+      "name": "kv-reference",
+      "domain": "IslxKV",
+      "graphHash": "df3addff9ed38692c0e3b086c1995f9728ea26708c5a458fce441de109525203",
+      "ok": true,
+      "tier": "PROVEN_DUAL_SMT",
+      "totalObligations": 4,
+      "provenCount": 4,
+      "falsifiedCount": 0,
+      "unknownCount": 0,
+      "disagreementCount": 0,
+      "solverAgreement": true,
+      "elapsedMs": 14.92,
+      "obligations": [
+        {
+          "id": "kv.put.monotonic-watermark-and-version",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "kv.delete.monotonic-watermark-preserved",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "kv.ttl.no-expired-exposure",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "kv.cas.conflict-monotonicity",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        }
+      ]
+    },
+    {
+      "name": "audit-vault",
+      "domain": "IslxAuditVault",
+      "graphHash": "2d788b2551b3acdb86ce33d33d2a81ec4c52cac23a3a9b62899d90ceea205e94",
+      "ok": true,
+      "tier": "PROVEN_DUAL_SMT",
+      "totalObligations": 3,
+      "provenCount": 3,
+      "falsifiedCount": 0,
+      "unknownCount": 0,
+      "disagreementCount": 0,
+      "solverAgreement": true,
+      "elapsedMs": 11.01,
+      "obligations": [
+        {
+          "id": "vault.append.append-only-count-and-seq",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "vault.append.framed-payload-integrity",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        },
+        {
+          "id": "vault.chain.hash-link-continuity",
+          "tier": "PROVEN_DUAL_SMT",
+          "z3Status": "unsat",
+          "cvc5Status": "unsat"
+        }
+      ]
+    }
+  ],
+  "falsificationSuite": {
+    "ok": true,
+    "allFalsifiedByBothSolvers": true,
+    "totalCases": 4,
+    "falsifiedCases": 4,
+    "cases": [
+      {
+        "id": "ledger-missing-balance-precondition",
+        "domain": "IslxLedger",
+        "falsifiedObligationId": "ledger.submit.nonnegative-balances",
+        "tier": "FALSIFIED_SMT",
+        "z3Status": "sat",
+        "cvc5Status": "sat",
+        "counterexample": {
+          "amount": 1,
+          "other_avail_0": 0,
+          "other_avail_1": 0,
+          "other_res_0": 0,
+          "other_res_1": 0,
+          "other_sum_0": 0,
+          "other_sum_1": 0,
+          "r_avail_0": 0,
+          "r_avail_1": 1,
+          "r_res_0": 0,
+          "r_res_1": 0,
+          "s_avail_0": 0,
+          "s_avail_1": -1,
+          "s_avail_mid": -1,
+          "s_res_0": 0,
+          "s_res_1": 0,
+          "s_res_mid": 1
+        }
+      },
+      {
+        "id": "codec-missing-budget-precondition",
+        "domain": "IslxCodec",
+        "falsifiedObligationId": "codec.decode.memory-budget-safety",
+        "tier": "FALSIFIED_SMT",
+        "z3Status": "sat",
+        "cvc5Status": "sat",
+        "counterexample": {
+          "max_out": 0,
+          "out_len_1": 1,
+          "raw_len": 1
+        }
+      },
+      {
+        "id": "vm-unchecked-i64-overflow",
+        "domain": "IslxVM",
+        "falsifiedObligationId": "vm.execute.i64-arithmetic-bounds",
+        "tier": "FALSIFIED_SMT",
+        "z3Status": "sat",
+        "cvc5Status": "sat",
+        "counterexample": {
+          "lhs_i64": "-9223372036854775808",
+          "raw_sum": "-9223372036854775809",
+          "result_i64": "-9223372036854775809",
+          "rhs_i64": -1
+        }
+      },
+      {
+        "id": "kv-delete-resets-watermark",
+        "domain": "IslxKV",
+        "falsifiedObligationId": "kv.delete.monotonic-watermark-preserved",
+        "tier": "FALSIFIED_SMT",
+        "z3Status": "sat",
+        "cvc5Status": "sat",
+        "counterexample": {
+          "max_ver_0": 1,
+          "max_ver_1": 0,
+          "other_max_ver_0": 0,
+          "other_max_ver_1": 0
+        }
+      }
+    ]
+  }
+}

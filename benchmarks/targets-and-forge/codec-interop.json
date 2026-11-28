@@ -1,0 +1,2200 @@
+{
+  "domain": "IslxCodec",
+  "graphHash": "2088b8afbdef7274496b2fea18b4ac1ecf6c2ed65457370c9f468024567f5970",
+  "totalSeeds": 500,
+  "realizationCount": 7,
+  "totalPairs": 49,
+  "passedPairs": 49,
+  "failedPairs": 0,
+  "passedAll": true,
+  "observationalEquivalencePassed": true,
+  "replayDeterminismPassed": true,
+  "encoderStats": {
+    "islx-kernel": {
+      "encoder": "islx-kernel",
+      "totalSeeds": 500,
+      "encodeFailures": 0,
+      "algIdCounts": {
+        "0": 153,
+        "1": 347
+      },
+      "totalRawBytes": 1167496,
+      "totalFramedBytes": 300680,
+      "structuredRawBytes": 1023330,
+      "structuredFramedBytes": 154525,
+      "compressionRatio": 0.151,
+      "compressionSlaPassed": true,
+      "elapsedMs": 1921
+    },
+    "codegen-rust": {
+      "encoder": "codegen-rust",
+      "totalSeeds": 500,
+      "encodeFailures": 0,
+      "algIdCounts": {
+        "0": 153,
+        "1": 347
+      },
+      "totalRawBytes": 1167496,
+      "totalFramedBytes": 300680,
+      "structuredRawBytes": 1023330,
+      "structuredFramedBytes": 154525,
+      "compressionRatio": 0.151,
+      "compressionSlaPassed": true,
+      "elapsedMs": 449
+    },
+    "codegen-typescript": {
+      "encoder": "codegen-typescript",
+      "totalSeeds": 500,
+      "encodeFailures": 0,
+      "algIdCounts": {
+        "0": 153,
+        "1": 347
+      },
+      "totalRawBytes": 1167496,
+      "totalFramedBytes": 300680,
+      "structuredRawBytes": 1023330,
+      "structuredFramedBytes": 154525,
+      "compressionRatio": 0.151,
+      "compressionSlaPassed": true,
+      "elapsedMs": 227
+    },
+    "codegen-python": {
+      "encoder": "codegen-python",
+      "totalSeeds": 500,
+      "encodeFailures": 0,
+      "algIdCounts": {
+        "0": 153,
+        "1": 347
+      },
+      "totalRawBytes": 1167496,
+      "totalFramedBytes": 300680,
+      "structuredRawBytes": 1023330,
+      "structuredFramedBytes": 154525,
+      "compressionRatio": 0.151,
+      "compressionSlaPassed": true,
+      "elapsedMs": 5281
+    },
+    "blind-rust": {
+      "encoder": "blind-rust",
+      "totalSeeds": 500,
+      "encodeFailures": 0,
+      "algIdCounts": {
+        "0": 153,
+        "1": 347
+      },
+      "totalRawBytes": 1167496,
+      "totalFramedBytes": 297005,
+      "structuredRawBytes": 1023330,
+      "structuredFramedBytes": 150850,
+      "compressionRatio": 0.1474,
+      "compressionSlaPassed": true,
+      "elapsedMs": 273
+    },
+    "blind-typescript": {
+      "encoder": "blind-typescript",
+      "totalSeeds": 500,
+      "encodeFailures": 0,
+      "algIdCounts": {
+        "0": 153,
+        "1": 347
+      },
+      "totalRawBytes": 1167496,
+      "totalFramedBytes": 296876,
+      "structuredRawBytes": 1023330,
+      "structuredFramedBytes": 150721,
+      "compressionRatio": 0.1473,
+      "compressionSlaPassed": true,
+      "elapsedMs": 74
+    },
+    "blind-python": {
+      "encoder": "blind-python",
+      "totalSeeds": 500,
+      "encodeFailures": 0,
+      "algIdCounts": {
+        "0": 153,
+        "1": 347
+      },
+      "totalRawBytes": 1167496,
+      "totalFramedBytes": 296941,
+      "structuredRawBytes": 1023330,
+      "structuredFramedBytes": 150786,
+      "compressionRatio": 0.1473,
+      "compressionSlaPassed": true,
+      "elapsedMs": 614
+    }
+  },
+  "adversarialChecks": {
+    "islx-kernel": {
+      "passed": true,
+      "violations": [],
+      "results": {
+        "badMagic": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "truncatedHeader": {
+          "passed": true,
+          "cases": [
+            {
+              "len": 0,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 4,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 12,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            }
+          ]
+        },
+        "truncatedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "bitFlippedCrc32": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "bitFlippedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "decompressionBomb100Mb": {
+          "passed": true,
+          "elapsedMs": 0,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        },
+        "budgetBoundary": {
+          "passed": true,
+          "exactLen": 256,
+          "exactOk": true,
+          "overOk": true,
+          "overResponse": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        }
+      }
+    },
+    "codegen-rust": {
+      "passed": true,
+      "violations": [],
+      "results": {
+        "badMagic": {
+          "passed": true,
+          "response": {
+            "code": "corrupt-frame",
+            "ok": false,
+            "status": "rejected"
+          }
+        },
+        "truncatedHeader": {
+          "passed": true,
+          "cases": [
+            {
+              "len": 0,
+              "passed": true,
+              "response": {
+                "code": "corrupt-frame",
+                "ok": false,
+                "status": "rejected"
+              }
+            },
+            {
+              "len": 4,
+              "passed": true,
+              "response": {
+                "code": "corrupt-frame",
+                "ok": false,
+                "status": "rejected"
+              }
+            },
+            {
+              "len": 12,
+              "passed": true,
+              "response": {
+                "code": "corrupt-frame",
+                "ok": false,
+                "status": "rejected"
+              }
+            }
+          ]
+        },
+        "truncatedPayload": {
+          "passed": true,
+          "response": {
+            "code": "corrupt-frame",
+            "ok": false,
+            "status": "rejected"
+          }
+        },
+        "bitFlippedCrc32": {
+          "passed": true,
+          "response": {
+            "code": "checksum-mismatch",
+            "ok": false,
+            "status": "rejected"
+          }
+        },
+        "bitFlippedPayload": {
+          "passed": true,
+          "response": {
+            "code": "checksum-mismatch",
+            "ok": false,
+            "status": "rejected"
+          }
+        },
+        "decompressionBomb100Mb": {
+          "passed": true,
+          "elapsedMs": 0,
+          "response": {
+            "code": "output-budget-exceeded",
+            "ok": false,
+            "status": "rejected"
+          }
+        },
+        "budgetBoundary": {
+          "passed": true,
+          "exactLen": 256,
+          "exactOk": true,
+          "overOk": true,
+          "overResponse": {
+            "code": "output-budget-exceeded",
+            "ok": false,
+            "status": "rejected"
+          }
+        }
+      }
+    },
+    "codegen-typescript": {
+      "passed": true,
+      "violations": [],
+      "results": {
+        "badMagic": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "truncatedHeader": {
+          "passed": true,
+          "cases": [
+            {
+              "len": 0,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 4,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 12,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            }
+          ]
+        },
+        "truncatedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "bitFlippedCrc32": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "bitFlippedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "decompressionBomb100Mb": {
+          "passed": true,
+          "elapsedMs": 0,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        },
+        "budgetBoundary": {
+          "passed": true,
+          "exactLen": 256,
+          "exactOk": true,
+          "overOk": true,
+          "overResponse": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        }
+      }
+    },
+    "codegen-python": {
+      "passed": true,
+      "violations": [],
+      "results": {
+        "badMagic": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "truncatedHeader": {
+          "passed": true,
+          "cases": [
+            {
+              "len": 0,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 4,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 12,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            }
+          ]
+        },
+        "truncatedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "bitFlippedCrc32": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "bitFlippedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "decompressionBomb100Mb": {
+          "passed": true,
+          "elapsedMs": 0,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        },
+        "budgetBoundary": {
+          "passed": true,
+          "exactLen": 256,
+          "exactOk": true,
+          "overOk": true,
+          "overResponse": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        }
+      }
+    },
+    "blind-rust": {
+      "passed": true,
+      "violations": [],
+      "results": {
+        "badMagic": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "truncatedHeader": {
+          "passed": true,
+          "cases": [
+            {
+              "len": 0,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 4,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 12,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            }
+          ]
+        },
+        "truncatedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "bitFlippedCrc32": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "bitFlippedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "decompressionBomb100Mb": {
+          "passed": true,
+          "elapsedMs": 0,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        },
+        "budgetBoundary": {
+          "passed": true,
+          "exactLen": 256,
+          "exactOk": true,
+          "overOk": true,
+          "overResponse": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        }
+      }
+    },
+    "blind-typescript": {
+      "passed": true,
+      "violations": [],
+      "results": {
+        "badMagic": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "truncatedHeader": {
+          "passed": true,
+          "cases": [
+            {
+              "len": 0,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 4,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 12,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            }
+          ]
+        },
+        "truncatedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "bitFlippedCrc32": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "bitFlippedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "decompressionBomb100Mb": {
+          "passed": true,
+          "elapsedMs": 0,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        },
+        "budgetBoundary": {
+          "passed": true,
+          "exactLen": 256,
+          "exactOk": true,
+          "overOk": true,
+          "overResponse": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        }
+      }
+    },
+    "blind-python": {
+      "passed": true,
+      "violations": [],
+      "results": {
+        "badMagic": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "truncatedHeader": {
+          "passed": true,
+          "cases": [
+            {
+              "len": 0,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 4,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            },
+            {
+              "len": 12,
+              "passed": true,
+              "response": {
+                "ok": false,
+                "status": "rejected",
+                "code": "corrupt-frame"
+              }
+            }
+          ]
+        },
+        "truncatedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "corrupt-frame"
+          }
+        },
+        "bitFlippedCrc32": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "bitFlippedPayload": {
+          "passed": true,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "checksum-mismatch"
+          }
+        },
+        "decompressionBomb100Mb": {
+          "passed": true,
+          "elapsedMs": 0,
+          "response": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        },
+        "budgetBoundary": {
+          "passed": true,
+          "exactLen": 256,
+          "exactOk": true,
+          "overOk": true,
+          "overResponse": {
+            "ok": false,
+            "status": "rejected",
+            "code": "output-budget-exceeded"
+          }
+        }
+      }
+    }
+  },
+  "pairs": [
+    {
+      "encoder": "islx-kernel",
+      "decoder": "islx-kernel",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 712
+    },
+    {
+      "encoder": "islx-kernel",
+      "decoder": "codegen-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 93
+    },
+    {
+      "encoder": "islx-kernel",
+      "decoder": "codegen-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 97
+    },
+    {
+      "encoder": "islx-kernel",
+      "decoder": "codegen-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 1824
+    },
+    {
+      "encoder": "islx-kernel",
+      "decoder": "blind-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 42
+    },
+    {
+      "encoder": "islx-kernel",
+      "decoder": "blind-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 53
+    },
+    {
+      "encoder": "islx-kernel",
+      "decoder": "blind-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 192
+    },
+    {
+      "encoder": "codegen-rust",
+      "decoder": "islx-kernel",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 702
+    },
+    {
+      "encoder": "codegen-rust",
+      "decoder": "codegen-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 93
+    },
+    {
+      "encoder": "codegen-rust",
+      "decoder": "codegen-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 97
+    },
+    {
+      "encoder": "codegen-rust",
+      "decoder": "codegen-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 1832
+    },
+    {
+      "encoder": "codegen-rust",
+      "decoder": "blind-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 40
+    },
+    {
+      "encoder": "codegen-rust",
+      "decoder": "blind-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 45
+    },
+    {
+      "encoder": "codegen-rust",
+      "decoder": "blind-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 192
+    },
+    {
+      "encoder": "codegen-typescript",
+      "decoder": "islx-kernel",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 702
+    },
+    {
+      "encoder": "codegen-typescript",
+      "decoder": "codegen-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 92
+    },
+    {
+      "encoder": "codegen-typescript",
+      "decoder": "codegen-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 87
+    },
+    {
+      "encoder": "codegen-typescript",
+      "decoder": "codegen-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 1836
+    },
+    {
+      "encoder": "codegen-typescript",
+      "decoder": "blind-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 41
+    },
+    {
+      "encoder": "codegen-typescript",
+      "decoder": "blind-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 48
+    },
+    {
+      "encoder": "codegen-typescript",
+      "decoder": "blind-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 193
+    },
+    {
+      "encoder": "codegen-python",
+      "decoder": "islx-kernel",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 701
+    },
+    {
+      "encoder": "codegen-python",
+      "decoder": "codegen-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 97
+    },
+    {
+      "encoder": "codegen-python",
+      "decoder": "codegen-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 85
+    },
+    {
+      "encoder": "codegen-python",
+      "decoder": "codegen-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 1827
+    },
+    {
+      "encoder": "codegen-python",
+      "decoder": "blind-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 40
+    },
+    {
+      "encoder": "codegen-python",
+      "decoder": "blind-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 44
+    },
+    {
+      "encoder": "codegen-python",
+      "decoder": "blind-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 194
+    },
+    {
+      "encoder": "blind-rust",
+      "decoder": "islx-kernel",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 712
+    },
+    {
+      "encoder": "blind-rust",
+      "decoder": "codegen-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 93
+    },
+    {
+      "encoder": "blind-rust",
+      "decoder": "codegen-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 83
+    },
+    {
+      "encoder": "blind-rust",
+      "decoder": "codegen-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 1810
+    },
+    {
+      "encoder": "blind-rust",
+      "decoder": "blind-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 40
+    },
+    {
+      "encoder": "blind-rust",
+      "decoder": "blind-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 44
+    },
+    {
+      "encoder": "blind-rust",
+      "decoder": "blind-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 191
+    },
+    {
+      "encoder": "blind-typescript",
+      "decoder": "islx-kernel",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 710
+    },
+    {
+      "encoder": "blind-typescript",
+      "decoder": "codegen-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 95
+    },
+    {
+      "encoder": "blind-typescript",
+      "decoder": "codegen-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 84
+    },
+    {
+      "encoder": "blind-typescript",
+      "decoder": "codegen-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 1809
+    },
+    {
+      "encoder": "blind-typescript",
+      "decoder": "blind-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 40
+    },
+    {
+      "encoder": "blind-typescript",
+      "decoder": "blind-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 42
+    },
+    {
+      "encoder": "blind-typescript",
+      "decoder": "blind-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 193
+    },
+    {
+      "encoder": "blind-python",
+      "decoder": "islx-kernel",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 707
+    },
+    {
+      "encoder": "blind-python",
+      "decoder": "codegen-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 91
+    },
+    {
+      "encoder": "blind-python",
+      "decoder": "codegen-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 83
+    },
+    {
+      "encoder": "blind-python",
+      "decoder": "codegen-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 1806
+    },
+    {
+      "encoder": "blind-python",
+      "decoder": "blind-rust",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 41
+    },
+    {
+      "encoder": "blind-python",
+      "decoder": "blind-typescript",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 43
+    },
+    {
+      "encoder": "blind-python",
+      "decoder": "blind-python",
+      "totalSeeds": 500,
+      "passed": 500,
+      "failed": 0,
+      "passRate": 1,
+      "passedPair": true,
+      "algIdsDecoded": {
+        "0": 153,
+        "1": 347
+      },
+      "elapsedMs": 192
+    }
+  ],
+  "matrix": {
+    "islx-kernel": {
+      "islx-kernel": {
+        "encoder": "islx-kernel",
+        "decoder": "islx-kernel",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 712
+      },
+      "codegen-rust": {
+        "encoder": "islx-kernel",
+        "decoder": "codegen-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 93
+      },
+      "codegen-typescript": {
+        "encoder": "islx-kernel",
+        "decoder": "codegen-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 97
+      },
+      "codegen-python": {
+        "encoder": "islx-kernel",
+        "decoder": "codegen-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 1824
+      },
+      "blind-rust": {
+        "encoder": "islx-kernel",
+        "decoder": "blind-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 42
+      },
+      "blind-typescript": {
+        "encoder": "islx-kernel",
+        "decoder": "blind-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 53
+      },
+      "blind-python": {
+        "encoder": "islx-kernel",
+        "decoder": "blind-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 192
+      }
+    },
+    "codegen-rust": {
+      "islx-kernel": {
+        "encoder": "codegen-rust",
+        "decoder": "islx-kernel",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 702
+      },
+      "codegen-rust": {
+        "encoder": "codegen-rust",
+        "decoder": "codegen-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 93
+      },
+      "codegen-typescript": {
+        "encoder": "codegen-rust",
+        "decoder": "codegen-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 97
+      },
+      "codegen-python": {
+        "encoder": "codegen-rust",
+        "decoder": "codegen-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 1832
+      },
+      "blind-rust": {
+        "encoder": "codegen-rust",
+        "decoder": "blind-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 40
+      },
+      "blind-typescript": {
+        "encoder": "codegen-rust",
+        "decoder": "blind-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 45
+      },
+      "blind-python": {
+        "encoder": "codegen-rust",
+        "decoder": "blind-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 192
+      }
+    },
+    "codegen-typescript": {
+      "islx-kernel": {
+        "encoder": "codegen-typescript",
+        "decoder": "islx-kernel",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 702
+      },
+      "codegen-rust": {
+        "encoder": "codegen-typescript",
+        "decoder": "codegen-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 92
+      },
+      "codegen-typescript": {
+        "encoder": "codegen-typescript",
+        "decoder": "codegen-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 87
+      },
+      "codegen-python": {
+        "encoder": "codegen-typescript",
+        "decoder": "codegen-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 1836
+      },
+      "blind-rust": {
+        "encoder": "codegen-typescript",
+        "decoder": "blind-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 41
+      },
+      "blind-typescript": {
+        "encoder": "codegen-typescript",
+        "decoder": "blind-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 48
+      },
+      "blind-python": {
+        "encoder": "codegen-typescript",
+        "decoder": "blind-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 193
+      }
+    },
+    "codegen-python": {
+      "islx-kernel": {
+        "encoder": "codegen-python",
+        "decoder": "islx-kernel",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 701
+      },
+      "codegen-rust": {
+        "encoder": "codegen-python",
+        "decoder": "codegen-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 97
+      },
+      "codegen-typescript": {
+        "encoder": "codegen-python",
+        "decoder": "codegen-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 85
+      },
+      "codegen-python": {
+        "encoder": "codegen-python",
+        "decoder": "codegen-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 1827
+      },
+      "blind-rust": {
+        "encoder": "codegen-python",
+        "decoder": "blind-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 40
+      },
+      "blind-typescript": {
+        "encoder": "codegen-python",
+        "decoder": "blind-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 44
+      },
+      "blind-python": {
+        "encoder": "codegen-python",
+        "decoder": "blind-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 194
+      }
+    },
+    "blind-rust": {
+      "islx-kernel": {
+        "encoder": "blind-rust",
+        "decoder": "islx-kernel",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 712
+      },
+      "codegen-rust": {
+        "encoder": "blind-rust",
+        "decoder": "codegen-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 93
+      },
+      "codegen-typescript": {
+        "encoder": "blind-rust",
+        "decoder": "codegen-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 83
+      },
+      "codegen-python": {
+        "encoder": "blind-rust",
+        "decoder": "codegen-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 1810
+      },
+      "blind-rust": {
+        "encoder": "blind-rust",
+        "decoder": "blind-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 40
+      },
+      "blind-typescript": {
+        "encoder": "blind-rust",
+        "decoder": "blind-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 44
+      },
+      "blind-python": {
+        "encoder": "blind-rust",
+        "decoder": "blind-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 191
+      }
+    },
+    "blind-typescript": {
+      "islx-kernel": {
+        "encoder": "blind-typescript",
+        "decoder": "islx-kernel",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 710
+      },
+      "codegen-rust": {
+        "encoder": "blind-typescript",
+        "decoder": "codegen-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 95
+      },
+      "codegen-typescript": {
+        "encoder": "blind-typescript",
+        "decoder": "codegen-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 84
+      },
+      "codegen-python": {
+        "encoder": "blind-typescript",
+        "decoder": "codegen-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 1809
+      },
+      "blind-rust": {
+        "encoder": "blind-typescript",
+        "decoder": "blind-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 40
+      },
+      "blind-typescript": {
+        "encoder": "blind-typescript",
+        "decoder": "blind-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 42
+      },
+      "blind-python": {
+        "encoder": "blind-typescript",
+        "decoder": "blind-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 193
+      }
+    },
+    "blind-python": {
+      "islx-kernel": {
+        "encoder": "blind-python",
+        "decoder": "islx-kernel",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 707
+      },
+      "codegen-rust": {
+        "encoder": "blind-python",
+        "decoder": "codegen-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 91
+      },
+      "codegen-typescript": {
+        "encoder": "blind-python",
+        "decoder": "codegen-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 83
+      },
+      "codegen-python": {
+        "encoder": "blind-python",
+        "decoder": "codegen-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 1806
+      },
+      "blind-rust": {
+        "encoder": "blind-python",
+        "decoder": "blind-rust",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 41
+      },
+      "blind-typescript": {
+        "encoder": "blind-python",
+        "decoder": "blind-typescript",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 43
+      },
+      "blind-python": {
+        "encoder": "blind-python",
+        "decoder": "blind-python",
+        "totalSeeds": 500,
+        "passed": 500,
+        "failed": 0,
+        "passRate": 1,
+        "passedPair": true,
+        "algIdsDecoded": {
+          "0": 153,
+          "1": 347
+        },
+        "elapsedMs": 192
+      }
+    }
+  },
+  "failures": [],
+  "elapsedMs": 30187,
+  "releaseStatus": {
+    "status": "NO_SHIP",
+    "badge": "DEVELOPMENT ONLY / NO_SHIP",
+    "reasons": [
+      "DEVELOPMENT ONLY / NO_SHIP: missing cryptographic production deployment authorization (hasProductionAuth=false)",
+      "Normative decision approvals are not fully owner-signed (status=fixture-only)"
+    ],
+    "shipgateBridgeUsed": true,
+    "volitionBridgeUsed": true,
+    "graphHash": "2088b8afbdef7274496b2fea18b4ac1ecf6c2ed65457370c9f468024567f5970",
+    "shipgateVerdict": {
+      "verdict": {
+        "schemaVersion": "1",
+        "verdictId": "verdict_28153fea55b54316",
+        "projectId": "islx",
+        "projectVersion": 1,
+        "decision": "CONTRACT_INVALID",
+        "reasons": [
+          "missing_semantic_proof_coverage",
+          "release scope requires a semantic proof coverage manifest; none was supplied"
+        ],
+        "evidenceIds": [],
+        "issuedAt": "2026-11-27T12:54:39+00:00",
+        "contentHash": "d587d0ccba902f2c42166a001d2cc0024f94e6c4cf5ad8c952ba273a19bb5d05",
+        "failurePacketId": "failpacket_13b742a5786247a3",
+        "failurePacketHash": "b9bf3988e70b7f2727e68fb107755dcf73023cc34ab9df58247a60e9fc7e98d5",
+        "contractId": "islx:IslxCodec:2088b8afbdef"
+      },
+      "failurePacket": {
+        "schemaVersion": "1",
+        "packetId": "failpacket_13b742a5786247a3",
+        "projectId": "islx",
+        "projectVersion": 1,
+        "contractId": "islx:IslxCodec:2088b8afbdef",
+        "decision": "CONTRACT_INVALID",
+        "clauseFailures": [],
+        "untestedCriticalClauseIds": [],
+        "inconclusiveEvidenceIds": [],
+        "contractAppearsIncomplete": true,
+        "undeclaredClauseIds": [
+          "contract:invalid"
+        ],
+        "recommendedRepairScope": "contract_escalation",
+        "highestSecurityImpact": "none",
+        "logPaths": [],
+        "assembledAt": "2026-11-27T12:54:39+00:00",
+        "contentHash": "b9bf3988e70b7f2727e68fb107755dcf73023cc34ab9df58247a60e9fc7e98d5"
+      }
+    }
+  }
+}
