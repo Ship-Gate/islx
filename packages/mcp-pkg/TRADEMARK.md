@@ -18,7 +18,7 @@ The following names, identifiers, and associated visual marks ("Protected Marks"
 
 You may make truthful, non-misleading factual statements referencing ISLX without prior written approval when:
 
-1. **Describing Compatibility:** Stating that your tool, agent, or repository *"supports `.islx` specifications"*, *"emits `islx.verification-receipt/v1` receipts"*, or *"connects to `@islx/islx` / `@islx/mcp`"*, provided your own brand is clearly primary and larger than any reference to ISLX.
+1. **Describing Compatibility:** Stating that your tool, agent, or repository *"supports `.islx` specifications"*, *"emits `islx.verification-receipt/v1` receipts"*, or *"connects to `@islx/cli` / `@islx/mcp`"*, provided your own brand is clearly primary and larger than any reference to ISLX.
 2. **Unmodified Redistribution of Tier 1 Packages:** Redistributing unmodified `Apache-2.0` source or binaries while retaining intact attribution notices, without implying official endorsement or partnership.
 
 ## 3. Prohibited Uses (Written Permission Required)

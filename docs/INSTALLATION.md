@@ -4,20 +4,20 @@
 
 ---
 
-## 1. Install from npm (`@islx/islx` & `@islx/mcp`)
+## 1. Install from npm (`@islx/cli` & `@islx/mcp`)
 
 Requires **Node.js `>= 20.20.2`** (`0` third-party npm runtime dependencies):
 
 ```bash
 # Install locally (CLI + ESM SDK) or globally
-npm install @islx/islx
+npm install @islx/cli
 
 # Or install CLI + standalone MCP server globally
-npm install -g @islx/islx @islx/mcp
+npm install -g @islx/cli @islx/mcp
 
 # Verify CLI & LSP self-check
-npx @islx/islx check examples/transfer.islx --decisions examples/decisions.json
-npx @islx/islx lsp --check
+islx check examples/transfer.islx --decisions examples/decisions.json
+islx lsp --check
 ```
 
 Optional host toolchains invoked via child processes when running unbounded proofs or native builds:
@@ -71,7 +71,7 @@ jobs:
         with:
           node-version: "20"
       - name: Install ISLX Open-Core CLI
-        run: npm install -g @islx/islx@3.0.0
+        run: npm install -g @islx/cli@3.0.0
       - name: Run ISLX Behavioral & Safety Gate
         run: |
           islx gate \
