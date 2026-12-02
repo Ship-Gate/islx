@@ -2,7 +2,7 @@
 
 ## Zero Bundled npm Runtime Dependencies
 
-`islx` and `islx-mcp` ship with **zero (`0`) third-party npm runtime dependencies** (`"dependencies": {}`). All core parsing, canonical graph hashing, Decision Compilation, Tier-1 Challenger auditing, Reference Kernel execution, WebAssembly binary emission, Solidity ERC-7201 emission, MCP JSON-RPC 2.0 stdio transport, and LSP JSON-RPC 2.0 stdio transport are implemented in standalone Node.js ESM (`>=20.20.2`).
+`@islx/islx` and `@islx/mcp` ship with **zero (`0`) third-party npm runtime dependencies** (`"dependencies": {}`). All core parsing, canonical graph hashing, Decision Compilation, Tier-1 Challenger auditing, Reference Kernel execution, WebAssembly binary emission, Solidity ERC-7201 emission, MCP JSON-RPC 2.0 stdio transport, and LSP JSON-RPC 2.0 stdio transport are implemented in standalone Node.js ESM (`>=20.20.2`).
 
 ## External Host CLI Interfaces (Separate Processes Only)
 

@@ -1,11 +1,11 @@
-# `islx-mcp` — Standalone ISLX Model Context Protocol Server
+# `@islx/mcp` — Standalone ISLX Model Context Protocol Server
 
 Zero-dependency JSON-RPC 2.0 stdio MCP server for **ISLX** (`(Apache-2.0 AND Elastic-2.0)`).
 
 ## Quickstart
 
 ```bash
-npm install -g islx-mcp
+npm install -g @islx/mcp
 ```
 
 Add to `.mcp.json` (Claude Code), `.cursor/mcp.json` (Cursor), or `mcp_config.json` (Antigravity):
@@ -15,7 +15,7 @@ Add to `.mcp.json` (Claude Code), `.cursor/mcp.json` (Cursor), or `mcp_config.js
   "mcpServers": {
     "islx": {
       "command": "npx",
-      "args": ["-y", "islx-mcp"]
+      "args": ["-y", "@islx/mcp"]
     }
   }
 }

@@ -1,5 +1,5 @@
 {
-  "name": "islx",
+  "name": "@islx/islx",
   "version": "3.0.0",
   "type": "module",
   "license": "(Apache-2.0 AND Elastic-2.0)",
