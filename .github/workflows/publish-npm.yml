@@ -1,0 +1,120 @@
+name: Publish Public ISLX Packages (npm + Provenance)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v3.0.4)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: "!github.event.repository.private && github.repository == 'Ship-Gate/islx'"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve and validate release tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG_EVENT: ${{ github.event.release.tag_name }}
+          RELEASE_TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          if [ "$EVENT_NAME" = "release" ]; then
+            tag="$RELEASE_TAG_EVENT"
+          else
+            tag="$RELEASE_TAG_INPUT"
+          fi
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Invalid release tag: $tag (expected vX.Y.Z)" >&2
+            exit 1
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "ISLX_VERSION=${tag#v}" >> "$GITHUB_ENV"
+
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify tagged package versions and benchmark/toolchain suite
+        run: |
+          root_ver="$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")"
+          mcp_ver="$(node -p "JSON.parse(require('node:fs').readFileSync('packages/mcp-pkg/package.json', 'utf8')).version")"
+          test "$root_ver" = "$ISLX_VERSION"
+          test "$mcp_ver" = "$ISLX_VERSION"
+          npm test
+
+      - name: Fetch release assets (or pack deterministically from tag) and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets_dir="$RUNNER_TEMP/release-assets"
+          mkdir -p "$assets_dir"
+          if gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets_dir" \
+            --pattern "islx-cli-${ISLX_VERSION}.tgz" \
+            --pattern "islx-mcp-${ISLX_VERSION}.tgz" \
+            --pattern "islx-language-*.vsix" \
+            --pattern "SHA256SUMS.txt" 2>/dev/null \
+            && [ -f "$assets_dir/SHA256SUMS.txt" ] \
+            && [ -f "$assets_dir/islx-cli-${ISLX_VERSION}.tgz" ] \
+            && [ -f "$assets_dir/islx-mcp-${ISLX_VERSION}.tgz" ]; then
+            echo "Downloaded pre-built release assets from GitHub Release $RELEASE_TAG"
+            (cd "$assets_dir" && sha256sum -c SHA256SUMS.txt)
+          else
+            echo "Building release assets directly from checked-out tag $RELEASE_TAG"
+            rm -rf "$assets_dir" && mkdir -p "$assets_dir"
+            cli_tgz="$(npm pack --pack-destination "$assets_dir" --ignore-scripts | tail -n 1)"
+            [ "$cli_tgz" = "islx-cli-${ISLX_VERSION}.tgz" ] || mv "$assets_dir/$cli_tgz" "$assets_dir/islx-cli-${ISLX_VERSION}.tgz"
+            (cd packages/mcp-pkg && node build-mcp-pkg.mjs)
+            mcp_tgz="$(cd packages/mcp-pkg && npm pack --pack-destination "$assets_dir" --ignore-scripts | tail -n 1)"
+            [ "$mcp_tgz" = "islx-mcp-${ISLX_VERSION}.tgz" ] || mv "$assets_dir/$mcp_tgz" "$assets_dir/islx-mcp-${ISLX_VERSION}.tgz"
+            rm -rf packages/mcp-pkg/dist
+            (cd "$assets_dir" && sha256sum "islx-cli-${ISLX_VERSION}.tgz" "islx-mcp-${ISLX_VERSION}.tgz" > SHA256SUMS.txt)
+          fi
+          node scripts/verify-release-assets.mjs "$assets_dir"
+          echo "ASSETS_DIR=$assets_dir" >> "$GITHUB_ENV"
+
+      - name: Configure npm authentication
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm install -g npm@^11
+          if [ -n "$NPM_TOKEN" ]; then
+            printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" >> "$HOME/.npmrc"
+            chmod 600 "$HOME/.npmrc"
+          else
+            echo "NPM_TOKEN secret not set; relying on npm OIDC Trusted Publisher."
+          fi
+
+      - name: Publish @islx/mcp and @islx/cli with SLSA provenance
+        working-directory: ${{ env.ASSETS_DIR }}
+        run: |
+          publish_pkg() {
+            pkg_name="$1"
+            tgz_file="$2"
+            if npm view "${pkg_name}@${ISLX_VERSION}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+              echo "Already published: ${pkg_name}@${ISLX_VERSION}"
+            else
+              npm publish "./${tgz_file}" --provenance --access public --registry=https://registry.npmjs.org
+              att_url="$(npm view "${pkg_name}@${ISLX_VERSION}" dist.attestations.url --registry=https://registry.npmjs.org)"
+              test -n "$att_url"
+              echo "Verified provenance attestation for ${pkg_name}@${ISLX_VERSION}: $att_url"
+            fi
+            expected="sha512-$(openssl dgst -sha512 -binary "${tgz_file}" | openssl base64 -A)"
+            actual="$(npm view "${pkg_name}@${ISLX_VERSION}" dist.integrity --registry=https://registry.npmjs.org)"
+            test "$actual" = "$expected"
+          }
+          publish_pkg "@islx/mcp" "islx-mcp-${ISLX_VERSION}.tgz"
+          publish_pkg "@islx/cli" "islx-cli-${ISLX_VERSION}.tgz"
