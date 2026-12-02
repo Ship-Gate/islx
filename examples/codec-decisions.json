@@ -1,0 +1,4 @@
+{
+  "corrupt-frame-policy": "fail-closed-checksum-error",
+  "decompression-bomb-policy": "enforce-max-output-budget"
+}

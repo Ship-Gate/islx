@@ -1,0 +1,68 @@
+domain IslxVmUnderspecified {
+  version: "0.1.0"
+
+  entity VmProgram {
+    magic: String
+    entryPc: Int
+    initialLocals: Int
+    codeBytes: Int
+
+    invariants {
+      codeBytes >= 0
+    }
+  }
+
+  entity VmExecution {
+    status: String
+    exitValue: String
+    fuelUsed: Int
+    maxFuel: Int
+    callDepth: Int
+    syscalls: Int
+    code: String
+
+    invariants {
+      fuelUsed >= 0
+    }
+
+    lifecycle {
+      running -> halted
+      running -> trapped
+    }
+  }
+
+  entity LinearMemory {
+    sizeBytes: Int
+    sliceLen: Int
+
+    invariants {
+      sizeBytes >= 0
+    }
+  }
+
+  behavior ExecuteBytecode [effects: "vm_syscall"] {
+    description: "Underspecified VM execution engine missing explicit overflow trap, division-by-zero, fuel/callstack bounds, linear memory bounds, and syscall authorization contracts."
+
+    input {
+      bytecodeBase64: String
+      initialMemoryBase64: String
+      maxFuel: Int
+      overflowPolicy: String
+      memorySliceLen: Int
+    }
+
+    output {
+      success: VmExecution
+    }
+
+    preconditions {
+      input.bytecodeBase64 != null
+    }
+
+    postconditions {
+      success implies {
+        result.fuelUsed >= 0
+      }
+    }
+  }
+}

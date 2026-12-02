@@ -1,0 +1,103 @@
+domain IslxTransferUnderspecified {
+  version: "0.1.0"
+
+  entity Account {
+    id: String [unique]
+    owner: String
+    available: Int
+    reserved: Int
+    status: String
+
+    invariants {
+      available >= 0
+    }
+
+    permissions {
+      read: owner
+      write: owner
+      delete: owner
+    }
+
+    lifecycle {
+      active -> frozen
+      frozen -> closed
+    }
+  }
+
+  entity Transfer {
+    key: String [unique]
+    sender: String
+    recipient: String
+    amount: Int
+    status: String
+
+    lifecycle {
+      reserved -> unknown
+      unknown -> reserved
+      reserved -> confirmed
+      unknown -> confirmed
+      confirmed -> completed
+      reserved -> failed
+      unknown -> failed
+    }
+  }
+
+  behavior SubmitTransfer [effects: "reserve, submit, lookup, settle"] {
+    description: "Underspecified transfer engine missing explicit contention, unknown-commit, authority, and conservation contracts."
+
+    input {
+      key: String
+      sender: String
+      recipient: String
+      amount: Int
+    }
+
+    output {
+      success: Transfer
+    }
+
+    preconditions {
+      input.amount > 0
+    }
+
+    postconditions {
+      success implies {
+        sender.available >= 0
+      }
+    }
+  }
+
+  behavior HandleSettlementWebhook [effects: "webhook, settle"] {
+    description: "Receive asynchronous provider webhook without explicit duplicate-delivery policy."
+
+    input {
+      deliveryId: String
+      key: String
+      providerStatus: String
+      amount: Int
+      recipient: String
+    }
+
+    output {
+      success: Transfer
+    }
+
+    postconditions {
+      success implies {
+        sender.available >= 0
+      }
+    }
+  }
+
+  behavior FreezeAccount [effects: "freeze"] {
+    description: "Freeze account without specifying pending-transfer lifecycle policy."
+
+    input {
+      accountId: String
+    }
+
+    output {
+      success: Account
+    }
+  }
+}

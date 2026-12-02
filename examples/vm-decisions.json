@@ -1,0 +1,5 @@
+{
+  "signed-overflow-policy": "trap-integer-overflow",
+  "division-by-zero-policy": "trap-div-by-zero",
+  "execution-budget-policy": "enforce-fuel-and-callstack-bounds"
+}

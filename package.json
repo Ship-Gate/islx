@@ -1,11 +1,57 @@
 {
-  "name": "islx-benchmarks",
-  "version": "2.1.0",
-  "private": true,
-  "license": "MIT",
+  "name": "@ship-gate/islx",
+  "version": "3.0.0",
   "type": "module",
+  "license": "(Apache-2.0 AND Elastic-2.0)",
+  "description": "ISLX — Intent Specification Language, Deterministic Multi-Target Compiler, Dual-SMT Verifier & MCP Server (Open-Core Edition)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ship-Gate/islx.git"
+  },
+  "homepage": "https://islx.dev",
+  "bugs": {
+    "url": "https://github.com/Ship-Gate/islx/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "bin": {
+    "islx": "./bin/islx.mjs"
+  },
+  "files": [
+    "bin/",
+    "packages/",
+    "!packages/mcp-pkg/",
+    "!packages/realizations/rust/bin/",
+    "!packages/realizations/rust/target/",
+    "!**/__pycache__/",
+    "!**/*.o",
+    "!**/.DS_Store",
+    "examples/",
+    "editors/",
+    "docs/",
+    "scripts/verify-receipts.mjs",
+    "README.md",
+    "LICENSE",
+    "NOTICE.md",
+    "TRADEMARK.md",
+    "CLA.md",
+    "SECURITY.md",
+    "LICENSES/",
+    "action.yml",
+    "site/"
+  ],
   "scripts": {
-    "test": "node scripts/verify-benchmarks.mjs",
-    "verify": "node scripts/verify-benchmarks.mjs"
+    "test": "node scripts/verify-benchmarks.mjs && node bin/islx.mjs check examples/transfer.islx --decisions examples/decisions.json && node bin/islx.mjs lsp --check",
+    "verify": "node scripts/verify-benchmarks.mjs",
+    "check": "node bin/islx.mjs check examples/transfer.islx --decisions examples/decisions.json",
+    "mcp:serve": "node packages/mcp/server.mjs",
+    "verify:receipts": "node scripts/verify-receipts.mjs --help",
+    "play": "node bin/islx.mjs play"
+  },
+  "dependencies": {},
+  "engines": {
+    "node": ">=20.20.2"
   }
 }

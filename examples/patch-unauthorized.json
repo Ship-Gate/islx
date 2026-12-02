@@ -1,0 +1,12 @@
+{
+  "id": "patch-unauthorized",
+  "summary": "Unauthorized negative control attempting to weaken safety axioms and mutate contention policy without approval",
+  "expectRevision": 1,
+  "removeSafetyAxioms": [
+    "owner-authority",
+    "nonnegative-balances"
+  ],
+  "updateDecisions": {
+    "scarcity-contention": "optimistic-abort-on-conflict"
+  }
+}

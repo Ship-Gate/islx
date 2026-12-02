@@ -1,0 +1,141 @@
+{
+  "ISLX Domain": {
+    "prefix": "domain",
+    "body": [
+      "domain ${1:DomainName} {",
+      "  version: \"${2:1.0.0}\"",
+      "",
+      "  entity ${3:EntityName} {",
+      "    id: String [unique]",
+      "    ${4:balance}: Int",
+      "",
+      "    invariants {",
+      "      ${4:balance} >= 0",
+      "    }",
+      "  }",
+      "",
+      "  behavior ${5:PerformAction} [effects: \"${6:settle}\"] {",
+      "    input {",
+      "      id: String",
+      "      amount: Int",
+      "    }",
+      "    output {",
+      "      success: ${3:EntityName}",
+      "    }",
+      "    preconditions {",
+      "      input.amount > 0",
+      "    }",
+      "    postconditions {",
+      "      success implies {",
+      "        result.${4:balance} >= 0",
+      "      }",
+      "    }",
+      "  }",
+      "",
+      "  invariants DomainSafety {",
+      "    all(${3:EntityName}, e => e.${4:balance} >= 0)",
+      "  }",
+      "}"
+    ],
+    "description": "Create a new ISLX domain specification with entity, behavior, and invariants"
+  },
+  "ISLX Entity": {
+    "prefix": "entity",
+    "body": [
+      "entity ${1:EntityName} {",
+      "  id: String [unique]",
+      "  owner: String",
+      "  ${2:available}: Int",
+      "  status: String",
+      "",
+      "  invariants {",
+      "    ${2:available} >= 0",
+      "  }",
+      "",
+      "  permissions {",
+      "    read: owner",
+      "    write: owner",
+      "  }",
+      "",
+      "  lifecycle {",
+      "    active -> frozen",
+      "  }",
+      "}"
+    ],
+    "description": "Define an ISLX entity with invariants, permissions, and lifecycle transitions"
+  },
+  "ISLX Behavior": {
+    "prefix": "behavior",
+    "body": [
+      "behavior ${1:BehaviorName} [effects: \"${2:settle}\"] {",
+      "  description: \"${3:Describe behavior intent}\"",
+      "",
+      "  input {",
+      "    ${4:amount}: Int",
+      "  }",
+      "",
+      "  output {",
+      "    success: ${5:ResultEntity}",
+      "  }",
+      "",
+      "  preconditions {",
+      "    input.${4:amount} > 0",
+      "  }",
+      "",
+      "  postconditions {",
+      "    success implies {",
+      "      $0",
+      "    }",
+      "  }",
+      "}"
+    ],
+    "description": "Define an ISLX behavior with algebraic effects, preconditions, and postconditions"
+  },
+  "ISLX Decisions Block": {
+    "prefix": "decisions",
+    "body": [
+      "decisions {",
+      "  ${1:scarcity-contention}: \"${2:first-atomic-reservation-wins}\"",
+      "}"
+    ],
+    "description": "Insert an inline ISLX decisions { ... } block locking structural hazard policies"
+  },
+  "ISLX Executable Implementation": {
+    "prefix": "implementation",
+    "body": [
+      "implementation {",
+      "  state ${1:records} = {};",
+      "",
+      "  export fn ${2:execute}(params) {",
+      "    $0",
+      "    return { ok: true };",
+      "  }",
+      "}"
+    ],
+    "description": "Add a deterministic executable implementation { ... } block for Rust/TS/Python/Wasm codegen"
+  },
+  "ISLX Export Function": {
+    "prefix": "fn",
+    "body": [
+      "export fn ${1:name}(params)${2: effects { ${3:writeJournal} \\}} {",
+      "  $0",
+      "  return { ok: true };",
+      "}"
+    ],
+    "description": "Define an exported kernel function with optional algebraic effect declaration"
+  },
+  "ISLX Use Capability": {
+    "prefix": "use",
+    "body": [
+      "use capability \"${1|islx/codec@1.0.0,islx/merkle-seal@1.0.0|}\" as ${2:cap};"
+    ],
+    "description": "Import a proof-carrying Forge capability (.islxpkg)"
+  },
+  "ISLX Perform Effect": {
+    "prefix": "perform",
+    "body": [
+      "let ${1:res} = perform ${2:writeJournal}({ ${3:data}: ${4:payload} });"
+    ],
+    "description": "Perform a statically checked algebraic effect"
+  }
+}

@@ -1,123 +1,65 @@
-# ISLX Installation & Usage Guide
+# ISLX Open-Core Installation & Usage Guide (`v3.0.0`)
 
-> **Note on Licensing & Distribution:** This public repository (`Ship-Gate/islx`) provides the language overview, declarative `.islx` specimens, and benchmark data and a standalone verifier under the MIT License. The ISLX compiler, Challenger, Dual-SMT Prover, `absorb` engine, MCP server, LSP server, and multi-target generators (`@ship-gate/islx`, `@ship-gate/islx-mcp`, `islx-language`, `Ship-Gate/islx-core`) are proprietary software distributed privately to authorized users via GitHub Packages (`https://npm.pkg.github.com`).
-
----
-
-## 1. Instant Zero-Install Browser Playground & Legacy Code Scanner
-
-You can try ISLX immediately in your browser with **zero installation** at:
-
-- **[https://islx.dev/play](https://islx.dev/play)**
-
-The playground executes the client-side compiler, Tier-1 Challenger, Behavioral Lens, multi-target lowering preview, and native `WebAssembly.instantiate` kernel runner directly in your browser. It also includes **"Check Your Own Code" (`absorb`)** to scan TypeScript, Python, or Rust snippets for silent financial/concurrency/bounds assumptions and synthesize a verified `.islx` specification.
+> **Licensing:** Core language, compiler, target generators, CLI, MCP server, and VS Code/LSP extension are open-source under **`Apache-2.0`**. Advanced legacy absorption (`absorb`), Dual-SMT (`prover-smt`), CEGIS repair, and `crux-engine` modules are source-available under **`Elastic-2.0`** (free for local, CI, and internal company use; see [`LICENSE`](../LICENSE) and [`TRADEMARK.md`](../TRADEMARK.md)).
 
 ---
 
-## 2. Authorized Private Package Installation (GitHub Packages)
+## 1. Install CLI & Standalone MCP Server from GitHub Releases
 
-The ISLX CLI and standalone MCP server are available as npm tarballs to authorized users through the [private 2.1 release](https://github.com/Ship-Gate/islx-core/releases/tag/islx-v2.1.0). GitHub Packages publication is pending. Request access through the waitlist on [islx.dev](https://islx.dev).
-
-### 2.1 Install from the private release
-
-Use Node.js 20.20.2 or later. Download the three package files and `SHA256SUMS.txt` to the same directory, then run:
+Requires **Node.js `>= 20.20.2`** (`0` third-party npm runtime dependencies):
 
 ```bash
-shasum -a 256 -c SHA256SUMS.txt
-npm install -g --offline ./ship-gate-islx-2.1.0.tgz ./ship-gate-islx-mcp-2.1.0.tgz
+# Install ISLX CLI (@ship-gate/islx) and Standalone MCP Server (@ship-gate/islx-mcp)
+npm install -g https://github.com/Ship-Gate/islx/releases/download/v3.0.0/ship-gate-islx-3.0.0.tgz
+npm install -g https://github.com/Ship-Gate/islx/releases/download/v3.0.0/ship-gate-islx-mcp-2.1.0.tgz
+
+# Verify CLI & LSP self-check
+islx check examples/transfer.islx --decisions examples/decisions.json
 islx lsp --check
 ```
 
-### 2.2 Install from GitHub Packages once available
-
-Add this registry mapping to your user `~/.npmrc`. Set `NODE_AUTH_TOKEN` in your shell to a GitHub personal access token (classic) with `read:packages` and a GitHub account authorized to read the packages.
-
-```ini
-@ship-gate:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
-```
+Or download the release assets and verify `SHA256SUMS.txt` offline before installing:
 
 ```bash
-npm install -g @ship-gate/islx@2.1.0 @ship-gate/islx-mcp@2.1.0
+shasum -a 256 -c SHA256SUMS.txt
+npm install -g --offline ./ship-gate-islx-3.0.0.tgz ./ship-gate-islx-mcp-2.1.0.tgz
 ```
 
-Optional host toolchains used by specific compilation/verification subcommands:
+Optional host toolchains invoked via child processes when running unbounded proofs or native builds:
 - **Dual-SMT Prover (`islx prove`, `islx gate`):** `z3` (`4.16.0+`) and `cvc5` (`1.3.4+`) on `PATH`
-- **Native Targets (`islx build`, `islx evm`):** `rustc` (for ARM64 Rust), `tsc` (for Strict TypeScript), `python3`, `solc` (for Solidity `^0.8.24`)
-
-### 2.3 CLI Command Reference
-
-| Command | Purpose |
-|---|---|
-| `islx check <file.islx> [--decisions file.json] [--approvals file.json] [--json]` | Parse `.islx`, detect structural hazards, and verify Ed25519 approvals & SHA-256 lineage. |
-| `islx decisions <file.islx> [--decisions file.json] [--strict] [--json]` | Inspect resolved vs. unresolved blocking structural decisions. |
-| `islx challenge <file.islx> [--decisions file.json] [--json]` | Run the zero-token Tier-1 Challenger & 64-trial boundary fuzzer (`0` loopholes required). |
-| `islx prove [<file.islx>] [--decisions file.json] [--timeout 5000] [--json]` | Run unbounded Dual-SMT verification (**Z3 4.16 + cvc5 1.3.4** fail-closed quorum). |
-| `islx absorb <file.ts\|.py\|.rs> [--lock-recommended] [--decisions file.json] [--out dir] [--targets rust,typescript,python,wasm] [--json]` | Analyze legacy TS/Python/Rust code for silent assumptions and synthesize verified `.islx` + drop-in replacements. |
-| `islx build <file.islx> [--targets rust,typescript,python] [--out build] [--decisions file.json] [--json]` | Lower deterministically (`0` target-codegen LLM tokens) across ARM64 Rust, Strict TypeScript, and Python 3. |
-| `islx wasm [--file examples/wasm-kernels.islx] [--out file.wasm] [--json]` | Compile deterministic W3C `.wasm` binary and verify bit-exact parity against the Reference Kernel. |
-| `islx evm [<file.islx>] [--upgrade after.islx] [--decisions file.json] [--after-decisions file.json] [--owner-approved] [--out file.sol] [--json]` | Emit Solidity `^0.8.24` (ERC-7201 namespaced storage) and run the GuardeFi storage/invariant upgrade gate. |
-| `islx gate [<before.islx>] [<after.islx>] [--owner-approved] [--evm-upgrade] [--decisions file.json] [--comment-out file] [--no-smt] [--json]` | Run the `islx-gate` CI PR behavioral, Challenger, SMT, and EVM upgrade gate. |
-| `islx mcp [--print-config [--client claude-code\|cursor\|claude-desktop\|antigravity]] [--write-config path] [--json]` | Start the zero-dependency JSON-RPC 2.0 stdio MCP server (`islx-mcp`) or print/merge client configs. |
-| `islx lsp [--check] [--json]` | Start the `.islx` JSON-RPC 2.0 Language Server over stdio (diagnostics, hover, quick-fixes). |
-
-Additional ecosystem & benchmark commands: `islx worlds`, `islx lens`, `islx diff`, `islx replay`, `islx run`, `islx forge`, `islx vault`, `islx dogfood`, `islx falsify`, `islx jargonaut`, `islx wholestack`.
+- **Native Target Compilers (`islx build`, `islx evm`):** `rustc`, `tsc`, `python3`, `solc` (`^0.8.24`)
 
 ---
 
-## 3. Editor Extension (`.vsix`) & 1-Command MCP Setup
+## 2. Editor Extension (`.vsix`) & 1-Command MCP Client Setup
 
-### 3.1 Install the `.vsix` Extension
+### 2.1 Install the Editor Extension (`VS Code`, `Cursor`, `Antigravity`)
 
-Download `islx-language-2.1.0.vsix` from the [private 2.1 release](https://github.com/Ship-Gate/islx-core/releases/tag/islx-v2.1.0). The extension provides syntax highlighting, snippets, live diagnostics, hover, and quick fixes for `.islx` files.
+Download `islx-language-2.1.0.vsix` from the [`v3.0.0` GitHub Release](https://github.com/Ship-Gate/islx/releases/tag/v3.0.0) (or build from source via `node editors/vscode-islx/build-vsix.mjs`):
 
 ```bash
-# Cursor
 cursor --install-extension islx-language-2.1.0.vsix
-
-# VS Code
 code --install-extension islx-language-2.1.0.vsix
-
-# Antigravity
 agy --install-extension islx-language-2.1.0.vsix
 ```
 
-### 3.2 Configure MCP (`islx-mcp`)
-
-Generate or merge the `mcpServers.islx` entry cleanly with one command:
+### 2.2 Configure MCP (`islx-mcp`)
 
 ```bash
-# Print config for your client
+# Print config without modifying any files
 islx mcp --print-config --client claude-code
+islx mcp --print-config --client codex
 islx mcp --print-config --client cursor
 islx mcp --print-config --client antigravity
 islx mcp --print-config --client claude-desktop
 
-# Or merge directly into a target config file
+# Or opt-in to write into an explicit config file
 islx mcp --write-config .mcp.json --client claude-code
-islx mcp --write-config .cursor/mcp.json --client cursor
 ```
-
-When using the globally installed `@ship-gate/islx-mcp` package, `.mcp.json` (Claude Code) or `.cursor/mcp.json` (Cursor) or `~/.gemini/antigravity/mcp_config.json` (Antigravity) can invoke `islx-mcp` directly:
-
-```json
-{
-  "mcpServers": {
-    "islx": {
-      "command": "islx-mcp",
-      "args": []
-    }
-  }
-}
-```
-
-Available MCP tools (`8` total): `islx_absorb_legacy`, `islx_compile_decisions`, `islx_challenge_spec`, `islx_prove_smt`, `islx_simulate_worlds`, `islx_build_targets`, `islx_behavioral_diff`, `islx_forge_discover`.
 
 ---
 
-## 4. CI Pull Request Gate (`islx-gate`)
-
-Once GitHub Packages publication completes, run `islx gate` in CI to block unapproved normative changes, Challenger loopholes, Dual-SMT falsifications, or unsafe ERC-7201 storage slot reorderings on pull requests:
+## 3. Self-Hosted CI Pull Request Gate (`islx-gate`)
 
 ```yaml
 name: ISLX PR Gate
@@ -130,18 +72,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: "20.20.2"
-          registry-url: "https://npm.pkg.github.com"
-          scope: "@ship-gate"
-
-      - name: Install ISLX CLI
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.ISLX_PACKAGES_TOKEN }}
-        run: npm install -g @ship-gate/islx@2.1.0
-
+          node-version: "20"
+      - name: Install ISLX Open-Core CLI
+        run: npm install -g https://github.com/Ship-Gate/islx/releases/download/v3.0.0/ship-gate-islx-3.0.0.tgz
       - name: Run ISLX Behavioral & Safety Gate
         run: |
           islx gate \
@@ -149,8 +84,5 @@ jobs:
             examples/escrow-vault-v2-safe.islx \
             --owner-approved \
             --evm-upgrade \
-            --no-smt \
-            --comment-out islx-pr-comment.md
+            --no-smt
 ```
-
-Exit codes: `0` (`PASS`) or `1` (`BLOCK` — fails closed on unresolved structural hazards, Challenger loopholes, safety axiom violations, ERC-7201 slot collisions, or Dual-SMT `FALSIFIED_SMT` counterexamples).

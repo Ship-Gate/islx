@@ -1,0 +1,5 @@
+{
+  "cas-conflict-policy": "reject-version-mismatch",
+  "ttl-expiration-policy": "strict-at-or-after-expiry",
+  "delete-tombstone-policy": "monotonic-version-across-deletes"
+}

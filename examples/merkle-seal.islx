@@ -1,0 +1,233 @@
+domain IslxMerkleSeal {
+  version: "1.0.0"
+
+  entity MerkleReceipt {
+    seq: Int
+    prevSeal: String
+    seal: String
+    payloadCrc: Int
+    chainedCrc: Int
+    payloadBytes: Int
+    status: String
+
+    invariants {
+      seq >= 0
+      payloadCrc >= 0
+      chainedCrc >= 0
+      payloadBytes >= 0
+    }
+  }
+
+  entity ChainVerification {
+    verifiedCount: Int
+    headSeal: String
+    status: String
+
+    invariants {
+      verifiedCount >= 0
+    }
+  }
+
+  behavior SealRecord [effects: "pure-merkle-seal"] {
+    description: "Seal a payload into a deterministic 128-bit (CRC32 + chained CRC32 + 64-bit FNV-1a/SplitMix64) Merkle chain receipt linked to prevSeal and seq."
+
+    input {
+      seq: Int
+      prevSeal: String
+      payloadBase64: String
+    }
+
+    output {
+      success: MerkleReceipt
+    }
+
+    preconditions {
+      input.seq >= 0
+      input.payloadBase64 != null
+    }
+
+    postconditions {
+      success implies {
+        result.status == "sealed"
+        result.seq == input.seq
+        result.payloadCrc >= 0
+        result.chainedCrc >= 0
+        result.payloadBytes >= 0
+      }
+    }
+
+    invariants {
+      all(MerkleReceipt, r => r.seq >= 0 and r.payloadCrc >= 0 and r.chainedCrc >= 0)
+    }
+  }
+
+  behavior VerifyChain [effects: "pure-merkle-seal"] {
+    description: "Verify an ordered sequence of Merkle-chained receipts from genesis (or initialSeal) and fail closed on any payload, sequence, or prevSeal tampering."
+
+    input {
+      initialSeal: String
+    }
+
+    output {
+      success: ChainVerification
+    }
+
+    postconditions {
+      success implies {
+        result.status == "verified"
+        result.verifiedCount >= 0
+      }
+    }
+
+    invariants {
+      all(ChainVerification, v => v.verifiedCount >= 0)
+    }
+  }
+
+  invariants MerkleChainIntegrity {
+    all(MerkleReceipt, r => r.seq >= 0 and r.payloadBytes >= 0)
+    all(ChainVerification, v => v.verifiedCount >= 0)
+  }
+}
+
+implementation {
+  fn genesis_seal_b64() {
+    let z = bytes_new(16);
+    return bytes_to_b64(z);
+  }
+
+  fn mix64_bytes(buf) {
+    let mut h = 1469598103934665603n;
+    let n = bytes_len(buf);
+    let mut i = 0;
+    while (i < n) {
+      let b = i64(bytes_get(buf, i));
+      h = i64_wrap_mul(i64_xor(h, b), 1099511628211n);
+      i = i + 1;
+    }
+    h = i64_xor(h, i64_ushr(h, 33n));
+    h = i64_wrap_mul(h, -49064778989728563n);
+    h = i64_xor(h, i64_ushr(h, 33n));
+    return h;
+  }
+
+  export fn genesisSeal(params) {
+    return { ok: true, status: "ok", seal: genesis_seal_b64() };
+  }
+
+  export fn sealRecord(params) {
+    if (!is_obj(params) || !has_key(params, "payloadBase64") || !is_str(params.payloadBase64)) {
+      return { ok: false, status: "rejected", code: "invalid-payload" };
+    }
+    if (!has_key(params, "seq") || !is_int(params.seq)) {
+      return { ok: false, status: "rejected", code: "invalid-seq" };
+    }
+    let seq = to_int(params.seq);
+    if (seq < 0) {
+      return { ok: false, status: "rejected", code: "invalid-seq" };
+    }
+
+    let payloadRes = bytes_from_b64(params.payloadBase64);
+    if (!payloadRes.ok) {
+      return { ok: false, status: "rejected", code: "invalid-payload" };
+    }
+    let payloadBytes = payloadRes.data;
+
+    let mut prevSealStr = genesis_seal_b64();
+    if (has_key(params, "prevSeal") && params.prevSeal !== null && params.prevSeal !== "") {
+      if (!is_str(params.prevSeal)) {
+        return { ok: false, status: "rejected", code: "invalid-prev-seal" };
+      }
+      prevSealStr = params.prevSeal;
+    }
+
+    let prevRes = bytes_from_b64(prevSealStr);
+    if (!prevRes.ok) {
+      return { ok: false, status: "rejected", code: "invalid-prev-seal" };
+    }
+    let prevBytes = prevRes.data;
+    if (bytes_len(prevBytes) !== 16) {
+      return { ok: false, status: "rejected", code: "invalid-prev-seal" };
+    }
+
+    let hdr = bytes_new(24);
+    let mut k = 0;
+    while (k < 16) {
+      bytes_set(hdr, k, bytes_get(prevBytes, k));
+      k = k + 1;
+    }
+    bytes_write_i64_le(hdr, 16, i64(seq));
+
+    let chained = bytes_concat(hdr, payloadBytes);
+    let payloadCrc = crc32_ieee(payloadBytes);
+    let chainedCrc = crc32_ieee(chained);
+    let h64 = mix64_bytes(chained);
+
+    let sealBuf = bytes_new(16);
+    bytes_write_u32_be(sealBuf, 0, payloadCrc);
+    bytes_write_u32_be(sealBuf, 4, chainedCrc);
+    bytes_write_i64_le(sealBuf, 8, h64);
+
+    let seal = bytes_to_b64(sealBuf);
+    return {
+      ok: true,
+      status: "sealed",
+      seq: seq,
+      prevSeal: prevSealStr,
+      seal: seal,
+      payloadCrc: payloadCrc,
+      chainedCrc: chainedCrc,
+      payloadBytes: bytes_len(payloadBytes)
+    };
+  }
+
+  export fn verifyChain(params) {
+    if (!is_obj(params) || !has_key(params, "records")) {
+      return { ok: false, valid: false, status: "rejected", code: "invalid-chain", brokenAt: -1 };
+    }
+    let records = params.records;
+    let mut expectedPrev = genesis_seal_b64();
+    if (has_key(params, "initialSeal") && params.initialSeal !== null && params.initialSeal !== "") {
+      if (!is_str(params.initialSeal)) {
+        return { ok: false, valid: false, status: "rejected", code: "invalid-initial-seal", brokenAt: -1 };
+      }
+      expectedPrev = params.initialSeal;
+    }
+
+    let total = len(records);
+    let mut idx = 0;
+    while (idx < total) {
+      let rec = records[idx];
+      if (!is_obj(rec) || !has_key(rec, "seq") || !has_key(rec, "prevSeal") || !has_key(rec, "seal") || !has_key(rec, "payloadBase64")) {
+        return { ok: false, valid: false, status: "tampered", code: "malformed-record", brokenAt: idx };
+      }
+      if (to_int(rec.seq) !== idx) {
+        return { ok: false, valid: false, status: "tampered", code: "sequence-mismatch", brokenAt: idx };
+      }
+      if (rec.prevSeal !== expectedPrev) {
+        return { ok: false, valid: false, status: "tampered", code: "broken-prev-link", brokenAt: idx };
+      }
+      let check = sealRecord({
+        seq: rec.seq,
+        prevSeal: rec.prevSeal,
+        payloadBase64: rec.payloadBase64
+      });
+      if (!check.ok) {
+        return { ok: false, valid: false, status: "tampered", code: check.code, brokenAt: idx };
+      }
+      if (check.seal !== rec.seal) {
+        return { ok: false, valid: false, status: "tampered", code: "seal-mismatch", brokenAt: idx };
+      }
+      expectedPrev = rec.seal;
+      idx = idx + 1;
+    }
+
+    return {
+      ok: true,
+      valid: true,
+      status: "verified",
+      verifiedCount: total,
+      headSeal: expectedPrev
+    };
+  }
+}

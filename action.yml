@@ -1,0 +1,108 @@
+name: "ISLX PR Gate"
+description: "Deterministically verify .islx specifications, behavioral diffs, Challenger audits, dual-SMT proofs, and GuardeFi EVM upgrades."
+inputs:
+  spec:
+    description: "Path to the candidate .islx specification file"
+    required: true
+  baseline:
+    description: "Optional path to the baseline .islx specification file for Behavioral Diff & upgrade gating"
+    required: false
+    default: ""
+  owner-approved:
+    description: "Set to 'true' when an owner has explicitly approved a policy or contract upgrade"
+    required: false
+    default: "false"
+  evm-upgrade:
+    description: "Set to 'true' to run the GuardeFi ERC-7201 storage-slot upgrade compatibility gate"
+    required: false
+    default: "false"
+  trust-root:
+    description: "Optional path to pinned Ed25519 trust-root JSON file"
+    required: false
+    default: ""
+  migration-lock:
+    description: "Optional path to migration-lock.json binding lowered Wasm/TS/Python artifacts and portable proof"
+    required: false
+    default: ""
+  post-summary:
+    description: "Write the ISLX PR Gate Markdown report to GITHUB_STEP_SUMMARY"
+    required: false
+    default: "true"
+
+outputs:
+  verdict:
+    description: "Gate verdict: PASS or BLOCK"
+    value: ${{ steps.islx_gate.outputs.verdict }}
+  risk:
+    description: "Behavioral diff risk classification"
+    value: ${{ steps.islx_gate.outputs.risk }}
+  loopholes:
+    description: "Number of Challenger loopholes discovered"
+    value: ${{ steps.islx_gate.outputs.loopholes }}
+  smt-tier:
+    description: "SMT verification tier (PROVEN_DUAL_SMT, CHALLENGER_ONLY, FALSIFIED_SMT, etc.)"
+    value: ${{ steps.islx_gate.outputs.smt_tier }}
+  comment-markdown-path:
+    description: "Path to the generated PR comment Markdown file"
+    value: ${{ steps.islx_gate.outputs.comment_markdown_path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run ISLX PR Gate
+      id: islx_gate
+      shell: bash
+      env:
+        ISLX_INPUT_SPEC: ${{ inputs.spec }}
+        ISLX_INPUT_BASELINE: ${{ inputs.baseline }}
+        ISLX_INPUT_OWNER_APPROVED: ${{ inputs.owner-approved }}
+        ISLX_INPUT_EVM_UPGRADE: ${{ inputs.evm-upgrade }}
+        ISLX_INPUT_TRUST_ROOT: ${{ inputs.trust-root }}
+        ISLX_INPUT_MIGRATION_LOCK: ${{ inputs.migration-lock }}
+        ISLX_INPUT_POST_SUMMARY: ${{ inputs.post-summary }}
+        ISLX_ACTION_PATH: ${{ github.action_path }}
+        ISLX_COMMENT_OUT: ${{ runner.temp }}/islx-pr-comment.md
+      run: |
+        node --input-type=module -e '
+          import { appendFileSync } from "node:fs";
+          import { pathToFileURL } from "node:url";
+          import { resolve } from "node:path";
+
+          const modUrl = pathToFileURL(resolve(process.env.ISLX_ACTION_PATH, "packages/github-action/index.mjs")).href;
+          const { runIslxPrGate } = await import(modUrl);
+
+          const parseBool = (v) => String(v || "").trim().toLowerCase() === "true";
+          const baseline = (process.env.ISLX_INPUT_BASELINE || "").trim();
+          const postSummary = parseBool(process.env.ISLX_INPUT_POST_SUMMARY);
+
+          const res = await runIslxPrGate({
+            beforePath: baseline || null,
+            afterPath: process.env.ISLX_INPUT_SPEC,
+            ownerApproved: parseBool(process.env.ISLX_INPUT_OWNER_APPROVED),
+            evmUpgrade: parseBool(process.env.ISLX_INPUT_EVM_UPGRADE),
+            trustRootPath: (process.env.ISLX_INPUT_TRUST_ROOT || "").trim() || null,
+            migrationLockPath: (process.env.ISLX_INPUT_MIGRATION_LOCK || "").trim() || null,
+            stepSummaryPath: postSummary ? (process.env.GITHUB_STEP_SUMMARY || null) : "",
+            outputCommentPath: process.env.ISLX_COMMENT_OUT,
+          });
+
+          if (process.env.GITHUB_OUTPUT) {
+            appendFileSync(
+              process.env.GITHUB_OUTPUT,
+              [
+                `verdict=${res.verdict}`,
+                `risk=${res.riskClassification}`,
+                `loopholes=${res.loopholesFound}`,
+                `smt_tier=${res.smtTier}`,
+                `comment_markdown_path=${res.writtenFiles?.outputCommentPath || process.env.ISLX_COMMENT_OUT}`,
+              ].join("\n") + "\n",
+              "utf8",
+            );
+          }
+
+          console.log(`ISLX PR Gate: ${res.verdict} (risk=${res.riskClassification}, loopholes=${res.loopholesFound}, smt=${res.smtTier}, compression=${res.compression.compressionRatio}x)`);
+          if (res.failureReasons.length > 0) {
+            for (const r of res.failureReasons) console.error(`  - ${r}`);
+          }
+          process.exitCode = res.exitCode;
+        '

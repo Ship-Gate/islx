@@ -1,0 +1,240 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "ISLX",
+  "scopeName": "source.islx",
+  "fileTypes": [
+    "islx"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#intrinsics"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.islx",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.islx",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.islx",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.islx",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.islx",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.islx",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(domain|entity|behavior)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.islx"
+            },
+            "2": {
+              "name": "entity.name.type.islx"
+            }
+          }
+        },
+        {
+          "match": "\\b(export\\s+)?(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.modifier.islx"
+            },
+            "2": {
+              "name": "keyword.declaration.function.islx"
+            },
+            "3": {
+              "name": "entity.name.function.islx"
+            }
+          }
+        },
+        {
+          "match": "\\b(use)\\s+(capability)\\s+(\"[^\"]*\")\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.import.islx"
+            },
+            "2": {
+              "name": "keyword.other.capability.islx"
+            },
+            "3": {
+              "name": "string.quoted.double.islx"
+            },
+            "4": {
+              "name": "keyword.operator.as.islx"
+            },
+            "5": {
+              "name": "entity.name.namespace.islx"
+            }
+          }
+        },
+        {
+          "match": "\\b(perform)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.effect.islx"
+            },
+            "2": {
+              "name": "entity.name.function.effect.islx"
+            }
+          }
+        },
+        {
+          "match": "\\b(invariants)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\{)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.contract.islx"
+            },
+            "2": {
+              "name": "entity.name.section.islx"
+            }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.islx",
+          "match": "\\b(domain|entity|behavior|invariants|preconditions|postconditions|decisions|implementation|actors|input|output|permissions|lifecycle|security|policies|effects|if|else|while|return|forbid|implies)\\b"
+        },
+        {
+          "name": "keyword.other.islx",
+          "match": "\\b(version|description|must|unique|read|write|delete|success|errors|export|fn|state|let|mut|const|use|capability|as|perform|old|result|input|all|any|none|count|sum|filter|and|or|not|in)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.islx",
+          "match": "\\b(String|Int|Decimal|Boolean|Timestamp|UUID|Address|Bytes|List|Map|Void|Any|i64|u32|u16|u8)\\b"
+        }
+      ]
+    },
+    "intrinsics": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.islx",
+          "match": "\\b(i64_str|i64_to_num|i64_checked_add|i64_checked_sub|i64_checked_mul|i64_checked_div|i64_checked_mod|i64_checked_neg|i64_wrap_add|i64_wrap_sub|i64_wrap_mul|i64_wrap_div|i64_wrap_mod|i64_wrap_neg|i64_and|i64_or|i64_xor|i64_shl|i64_shr|i64_ushr|i64_eq|i64_lt|i64_lte|i64_gt|i64_gte|bytes_new|bytes_empty|bytes_from_b64|bytes_to_b64|bytes_len|bytes_get|bytes_set|bytes_push|bytes_slice|bytes_concat|bytes_ascii|bytes_u16_be|bytes_u32_be|bytes_write_u32_be|bytes_i64_be|bytes_i64_le|bytes_write_i64_le|crc32_ieee|len|push|pop|has_key|keys|delete_key|clone|is_int|is_str|is_obj|to_int|str_len|wasm_load8_u|wasm_store8|wasm_load64|wasm_store64)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.islx",
+          "match": "\\b(true|false|null)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.islx",
+          "match": "\\b0[xX][0-9A-Fa-f]+\\b"
+        },
+        {
+          "name": "constant.numeric.islx",
+          "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.islx",
+          "match": "->|=>"
+        },
+        {
+          "name": "keyword.operator.comparison.islx",
+          "match": "===|!==|==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.assignment.islx",
+          "match": "\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|="
+        },
+        {
+          "name": "keyword.operator.logical.islx",
+          "match": "&&|\\|\\||!|\\?\\?"
+        },
+        {
+          "name": "keyword.operator.bitwise.islx",
+          "match": ">>>|<<|>>|&|\\||\\^|~"
+        },
+        {
+          "name": "keyword.operator.arithmetic.islx",
+          "match": "\\+|-|\\*|/|%"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.islx",
+          "match": "[:,;.]"
+        },
+        {
+          "name": "punctuation.section.braces.islx",
+          "match": "[{}()\\[\\]]"
+        }
+      ]
+    }
+  }
+}

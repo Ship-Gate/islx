@@ -199,7 +199,7 @@ implementation {
     return out;
   }
 
-  export fn encode(params) {
+  export fn encode(params) implements EncodeFrame {
     if (!is_obj(params) || !has_key(params, "dataBase64") || !is_str(params.dataBase64)) {
       return { ok: false, status: "rejected", code: "corrupt-frame" };
     }
@@ -236,12 +236,13 @@ implementation {
       status: "encoded",
       frameBase64: bytes_to_b64(frame),
       rawBytes: rawLen,
+      payloadBytes: bytes_len(payload),
       framedBytes: bytes_len(frame),
       crc32: crc
     };
   }
 
-  export fn decode(params) {
+  export fn decode(params) implements DecodeFrame {
     if (!is_obj(params) || !has_key(params, "frameBase64") || !is_str(params.frameBase64)) {
       return { ok: false, status: "rejected", code: "corrupt-frame" };
     }
@@ -279,14 +280,23 @@ implementation {
     } else if (algId === 1) {
       let mut pos = 13;
       let mut outLen = 0;
-      while (outLen < rawLength) {
+      while (outLen < rawLength)
+        invariant outLen >= 0 && outLen <= rawLength
+        invariant bytes_len(out) == outLen
+        invariant pos >= 13 && pos <= frameLen
+      {
         if (pos >= frameLen) {
           return { ok: false, status: "rejected", code: "corrupt-frame" };
         }
         let flags = bytes_get(frame, pos);
         pos = pos + 1;
         let mut bitIdx = 0;
-        while (bitIdx < 8 && outLen < rawLength) {
+        while (bitIdx < 8 && outLen < rawLength)
+          invariant bitIdx >= 0 && bitIdx <= 8
+          invariant outLen >= 0 && outLen <= rawLength
+          invariant bytes_len(out) == outLen
+          invariant pos >= 13 && pos <= frameLen
+        {
           let bit = (flags >> bitIdx) & 1;
           if (bit === 0) {
             if (pos >= frameLen) {
@@ -316,7 +326,12 @@ implementation {
               return { ok: false, status: "rejected", code: "corrupt-frame" };
             }
             let mut k = 0;
-            while (k < matchLen) {
+            while (k < matchLen)
+              invariant k >= 0 && k <= matchLen
+              invariant offset <= outLen
+              invariant outLen + (matchLen - k) <= rawLength
+              invariant bytes_len(out) == outLen
+            {
               let b = bytes_get(out, outLen - offset);
               bytes_push(out, b);
               outLen = outLen + 1;
@@ -341,7 +356,8 @@ implementation {
       ok: true,
       status: "decoded",
       dataBase64: bytes_to_b64(out),
-      rawBytes: rawLength
+      rawBytes: rawLength,
+      crc32: actualCrc
     };
   }
 }

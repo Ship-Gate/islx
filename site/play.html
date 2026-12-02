@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ISLX 2.0 Playground — Zero-Install Browser Compiler &amp; Challenger</title>
+  <meta name="description" content="Compile .islx specifications, inject loopholes for live Challenger falsification, toggle Decision Axioms, inspect Behavioral Diff &amp; Lens, emit Rust/TS/Python, and execute native WebAssembly in your browser.">
+  <meta name="theme-color" content="#090909">
+  <link rel="icon" href="./assets/islx.png" type="image/png">
+  <link rel="preload" href="./assets/bodoni-moda.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./play/play.css">
+  <script src="./play/play.js" type="module"></script>
+</head>
+<body id="top" class="play-page">
+  <a class="skip" href="#main">Skip to playground</a>
+
+  <header class="mast">
+    <div class="mast-inner wrap">
+      <a class="wordmark" href="./index.html" aria-label="ISLX Manifesto home"><span>ISL</span><img src="./assets/metallic-x.png" width="23" height="27" alt=""></a>
+      <nav class="mast-nav" aria-label="Primary">
+        <a href="./index.html">Manifesto</a>
+        <a href="./play.html" aria-current="page">Playground</a>
+        <a href="#workbench">Compiler</a>
+        <a href="#inspection">Diff &amp; Targets</a>
+        <a href="#wasm-lab">Wasm &amp; Kernel</a>
+        <a href="./evidence/ISLX-1.0-SPEC.md">1.0 Spec</a>
+      </nav>
+    </div>
+  </header>
+
+  <header class="article-header">
+    <div class="wrap cover play-hero">
+      <p class="folio">ISLX 2.0 Interactive Compiler <span>Zero-Install Browser Runtime</span></p>
+      <h1 id="play-title">Test the contract<br class="title-break"> <em>in your browser.</em></h1>
+      <div class="opening">
+        <p class="deck">Compile specifications, falsify loopholes, lock axioms, and execute native WebAssembly—locally.</p>
+        <p class="prose">Every check on this page executes deterministically in client-side JavaScript and W3C WebAssembly with zero server calls and zero LLM tokens. Select a normative preset, inject a contract loophole to watch Challenger synthesize an exploit in milliseconds, flip Decision Axioms to inspect live Behavioral Diffs and multi-language codegen, or run the compiled Wasm kernel directly.</p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1" class="wrap play-main">
+    <noscript>
+      <div class="callout callout-danger" role="alert">
+        <strong>JavaScript Required</strong>
+        <p>Enable JavaScript to run the zero-install ISLX browser compiler, Challenger, Lens, multi-target emitters, and WebAssembly runtime.</p>
+      </div>
+    </noscript>
+
+    <section class="play-section" aria-labelledby="preset-heading">
+      <div class="section-head">
+        <h2 id="preset-heading">Normative Presets</h2>
+        <span class="section-kicker" id="bundle-status">Loading browser compiler bundle…</span>
+      </div>
+
+      <div class="preset-bar" id="preset-bar" role="group" aria-label="Specification presets"></div>
+
+      <div class="telemetry-strip" aria-label="Live compilation telemetry">
+        <div class="telemetry-card">
+          <span class="telemetry-label">Graph SHA-256</span>
+          <span class="telemetry-value" id="stat-graph-hash">—</span>
+        </div>
+        <div class="telemetry-card">
+          <span class="telemetry-label">Decision Readiness</span>
+          <div id="stat-readiness"><span class="badge badge-neutral">PENDING</span></div>
+        </div>
+        <div class="telemetry-card">
+          <span class="telemetry-label">Challenger Audit</span>
+          <div id="stat-challenger"><span class="badge badge-neutral">PENDING</span></div>
+        </div>
+        <div class="telemetry-card">
+          <span class="telemetry-label">Compile / Challenge Latency</span>
+          <span class="telemetry-value" id="stat-latency">—</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="workbench" class="play-section" aria-labelledby="workbench-heading">
+      <div class="section-head">
+        <h2 id="workbench-heading">Specification Workbench &amp; Decision Axioms</h2>
+        <span class="section-kicker" id="active-preset-subtitle">Select a preset or edit .islx source live</span>
+      </div>
+
+      <div class="workbench-grid">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>Live <code>.islx</code> Source</h3>
+            <span class="panel-meta" id="source-metrics">0 lines · 0 B</span>
+          </div>
+
+          <div class="action-row">
+            <button type="button" class="btn btn-danger" id="btn-inject-loophole">Inject Spec Loophole</button>
+            <button type="button" class="btn btn-ok" id="btn-restore-contract" disabled>Restore Normative Contract</button>
+            <button type="button" class="btn btn-primary" id="btn-compile-now">Recompile &amp; Challenge</button>
+          </div>
+
+          <div id="loophole-banner" class="callout" role="status" aria-live="polite" hidden></div>
+          <div id="compile-errors" class="callout callout-danger" role="alert" hidden></div>
+
+          <label class="editor-label" for="islx-source">
+            <span>Normative Contract + Executable Implementation</span>
+            <span id="editor-state-label">Normative baseline</span>
+          </label>
+          <textarea id="islx-source" class="source-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>Decision Axiom Controls</h3>
+            <span class="panel-meta" id="axiom-summary">0 hazards</span>
+          </div>
+          <p class="prose" id="axiom-intro">Consequential structural ambiguities detected in the AST become explicit Decision Axioms. Leaving an axiom unresolved blocks release with <code>NO_SHIP</code>; toggling an option updates the Behavioral Diff, ISLX Lens, and generated targets immediately.</p>
+          <div id="axiom-list" class="axiom-list" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="inspection" class="play-section" aria-labelledby="inspection-heading">
+      <div class="section-head">
+        <h2 id="inspection-heading">Verification &amp; Multi-Target Output</h2>
+        <span class="section-kicker">Challenger · Behavioral Diff · ISLX Lens · Rust / TS / Python / .wasm</span>
+      </div>
+
+      <div class="panel-card">
+        <div class="tab-bar" role="tablist" aria-label="Inspection views">
+          <button type="button" class="tab-btn" role="tab" id="tab-challenger" aria-selected="true" aria-controls="panel-challenger">Challenger &amp; Witnesses</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-diff" aria-selected="false" aria-controls="panel-diff">Behavioral Diff</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-lens" aria-selected="false" aria-controls="panel-lens">ISLX Lens</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-targets" aria-selected="false" aria-controls="panel-targets">Generated Targets (RS / TS / PY / Wasm)</button>
+        </div>
+
+        <div id="panel-challenger" class="tab-panel" role="tabpanel" aria-labelledby="tab-challenger">
+          <div id="challenger-summary" class="callout" role="status" aria-live="polite"></div>
+          <h4 id="witness-table-title" class="section-kicker">Adversarial Witness Matrix</h4>
+          <div tabindex="0" role="region" aria-labelledby="witness-table-title" class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Witness</th>
+                  <th scope="col">Behavior</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Falsified / Realization Detail</th>
+                </tr>
+              </thead>
+              <tbody id="witness-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="panel-diff" class="tab-panel" role="tabpanel" aria-labelledby="tab-diff" hidden>
+          <div id="diff-summary" class="callout" role="status" aria-live="polite"></div>
+          <h4 id="diff-table-title" class="section-kicker">Normative &amp; Semantic Delta vs. Preset Baseline</h4>
+          <div tabindex="0" role="region" aria-labelledby="diff-table-title" class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col">Element</th>
+                  <th scope="col">Change</th>
+                  <th scope="col">Before → After</th>
+                </tr>
+              </thead>
+              <tbody id="diff-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="panel-lens" class="tab-panel" role="tabpanel" aria-labelledby="tab-lens" hidden>
+          <div id="lens-structured" class="lens-grid"></div>
+          <div class="code-toolbar">
+            <span class="panel-meta">Deterministic ISLX Lens Markdown Projection</span>
+            <button type="button" class="btn" id="btn-copy-lens">Copy Lens Markdown</button>
+          </div>
+          <pre id="lens-markdown" class="code-block"></pre>
+        </div>
+
+        <div id="panel-targets" class="tab-panel" role="tabpanel" aria-labelledby="tab-targets" hidden>
+          <div class="code-toolbar">
+            <div class="action-row" role="group" aria-label="Target language selector">
+              <button type="button" class="btn btn-primary" data-target-lang="rust" aria-pressed="true">Rust</button>
+              <button type="button" class="btn" data-target-lang="typescript" aria-pressed="false">TypeScript</button>
+              <button type="button" class="btn" data-target-lang="python" aria-pressed="false">Python</button>
+              <button type="button" class="btn" data-target-lang="wasm" aria-pressed="false">WebAssembly (.wasm)</button>
+            </div>
+            <button type="button" class="btn" id="btn-copy-target">Copy Target Source</button>
+          </div>
+          <p class="prose" id="target-meta"></p>
+          <pre id="target-code" class="code-block"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="wasm-lab" class="play-section" aria-labelledby="wasm-heading">
+      <div class="section-head">
+        <h2 id="wasm-heading">Live In-Browser WebAssembly &amp; Reference Kernel</h2>
+        <span class="section-kicker">W3C WebAssembly.instantiate + Deterministic Kernel</span>
+      </div>
+
+      <div class="wasm-grid">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>Execute Wasm / Kernel</h3>
+            <span class="panel-meta" id="wasm-module-meta">Ready</span>
+          </div>
+
+          <form id="wasm-runner-form" class="runner-form">
+            <div class="field-group">
+              <label for="wasm-preset-op">Operation / Export</label>
+              <select id="wasm-preset-op" name="op">
+                <option value="wasm:fib_iter:40">Wasm · fib_iter(40)</option>
+                <option value="wasm:fib_iter:92">Wasm · fib_iter(92)</option>
+                <option value="wasm:fact_rec:20">Wasm · fact_rec(20)</option>
+                <option value="wasm:sieve_primes:1000">Wasm · sieve_primes(1000)</option>
+                <option value="wasm:fill_pattern_bytes:64">Wasm · fill_pattern_bytes(64, 7)</option>
+                <option value="kernel:preset">Reference Kernel · Run Active Preset Behavior</option>
+              </select>
+            </div>
+
+            <div class="field-group" id="kernel-params-group" hidden>
+              <label for="kernel-method-name">Kernel Method &amp; JSON Params</label>
+              <input id="kernel-method-name" type="text" value="transfer" aria-label="Kernel method name">
+              <textarea id="kernel-params-json" rows="4" spellcheck="false">{ "key": "play-tx-1", "from": "alice", "to": "bob", "amount": 250 }</textarea>
+            </div>
+
+            <div class="action-row">
+              <button type="submit" class="btn btn-primary" id="btn-run-wasm">Compile &amp; Run Live</button>
+              <button type="button" class="btn" id="btn-run-parity">Verify Wasm + Kernel Parity</button>
+            </div>
+          </form>
+
+          <div class="exec-metrics" aria-live="polite">
+            <div class="exec-metric">
+              <span>Wasm Binary Size</span>
+              <strong id="wasm-size">—</strong>
+            </div>
+            <div class="exec-metric">
+              <span>Magic / Header Hex</span>
+              <strong id="wasm-hex">—</strong>
+            </div>
+            <div class="exec-metric">
+              <span>Execution Latency</span>
+              <strong id="wasm-latency">—</strong>
+            </div>
+          </div>
+
+          <div class="exec-output" id="wasm-exec-output" role="status" aria-live="polite">
+            Choose a Wasm export or Reference Kernel call and click "Compile &amp; Run Live".
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3 id="exec-table-title">Execution &amp; Parity Log</h3>
+            <span class="panel-meta">Bit-exact client-side runs</span>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="exec-table-title" class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Engine</th>
+                  <th scope="col">Call</th>
+                  <th scope="col">Binary / Validation</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Latency</th>
+                </tr>
+              </thead>
+              <tbody id="exec-log-body">
+                <tr>
+                  <td data-label="Engine">waiting</td>
+                  <td data-label="Call">—</td>
+                  <td data-label="Binary / Validation">—</td>
+                  <td data-label="Result">Run an operation on the left to record live execution proof.</td>
+                  <td data-label="Latency">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="wordmark" href="./index.html" aria-label="ISLX Manifesto"><span>ISL</span><img src="./assets/metallic-x.png" width="23" height="27" alt=""></a>
+      <small>ISLX 2.0 · Zero-install browser compiler &amp; playground</small>
+    </div>
+  </footer>
+</body>
+</html>

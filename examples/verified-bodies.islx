@@ -1,0 +1,89 @@
+domain IslxVerifiedBodies {
+  version: "1.0.0"
+
+  entity BoundedResult {
+    value: Int
+
+    invariants {
+      value >= 0
+    }
+  }
+}
+
+implementation {
+  // Every function below carries its own contract. `islx prove` derives the
+  // verification conditions from these bodies (no per-domain prover code).
+
+  export fn clamp(x, lo, hi)
+    requires lo <= hi
+    ensures result >= lo && result <= hi
+  {
+    let v = i64(x);
+    if (v < lo) {
+      return i64(lo);
+    }
+    if (v > hi) {
+      return i64(hi);
+    }
+    return v;
+  }
+
+  export fn abs_i64(x)
+    requires x != -9223372036854775808n
+    ensures result >= 0n
+  {
+    let v = i64(x);
+    if (v < 0n) {
+      return -v;
+    }
+    return v;
+  }
+
+  export fn count_up(n)
+    requires n >= 0n && n <= 1000000n
+    ensures result == n
+  {
+    let limit = i64(n);
+    let mut i = 0n;
+    let mut c = 0n;
+    while (i < limit)
+      invariant i >= 0n && i <= limit
+      invariant c == i
+    {
+      c = c + 1n;
+      i = i + 1n;
+    }
+    return c;
+  }
+
+  export fn safe_div(a, b)
+    requires b != 0n && !(a == -9223372036854775808n && b == -1n)
+    ensures !(a >= 0n && b > 0n) || result >= 0n
+  {
+    return i64(a) / i64(b);
+  }
+
+  export fn halve_abs(x)
+    requires x != -9223372036854775808n
+    ensures result >= 0n
+  {
+    return safe_div(abs_i64(x), 2n);
+  }
+
+  export fn byte_sum(len)
+    requires len >= 0n && len <= 65536n
+    ensures result >= 0n && result <= 255n * len
+  {
+    let n = i64(len);
+    let mut i = 0n;
+    let mut acc = 0n;
+    while (i < n)
+      invariant i >= 0n && i <= n
+      invariant acc >= 0n && acc <= 255n * i
+    {
+      acc = acc + i64(wasm_load8_u(i));
+      i = i + 1n;
+    }
+    return acc;
+  }
+}

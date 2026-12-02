@@ -149,7 +149,10 @@ domain IslxWasmKernels {
 
 implementation {
   // 1. Iterative Fibonacci (exact i64 for n in [0, 92])
-  export fn fib_iter(n) {
+  export fn fib_iter(n)
+    requires n >= 0n && n <= 92n
+    ensures result >= 0n
+  {
     let limit = i64(n);
     if (limit <= 0n) {
       return 0n;
@@ -160,7 +163,7 @@ implementation {
     let mut a = 0n;
     let mut b = 1n;
     let mut i = 2n;
-    while (i <= limit) {
+    while (i <= limit) unroll 91 {
       let next = a + b;
       a = b;
       b = next;
@@ -170,7 +173,33 @@ implementation {
   }
 
   // 2. Recursive Factorial (exact i64 for n in [0, 20])
-  export fn fact_rec(n) {
+  // Recursion is verified modularly: each call assumes this contract for (k - 1).
+  // The n! table bounds the result so k * fact_rec(k - 1n) provably never overflows.
+  export fn fact_rec(n)
+    requires n <= 20n
+    ensures result >= 1n
+    ensures n > 0n || result <= 1n
+    ensures n > 1n || result <= 1n
+    ensures n > 2n || result <= 2n
+    ensures n > 3n || result <= 6n
+    ensures n > 4n || result <= 24n
+    ensures n > 5n || result <= 120n
+    ensures n > 6n || result <= 720n
+    ensures n > 7n || result <= 5040n
+    ensures n > 8n || result <= 40320n
+    ensures n > 9n || result <= 362880n
+    ensures n > 10n || result <= 3628800n
+    ensures n > 11n || result <= 39916800n
+    ensures n > 12n || result <= 479001600n
+    ensures n > 13n || result <= 6227020800n
+    ensures n > 14n || result <= 87178291200n
+    ensures n > 15n || result <= 1307674368000n
+    ensures n > 16n || result <= 20922789888000n
+    ensures n > 17n || result <= 355687428096000n
+    ensures n > 18n || result <= 6402373705728000n
+    ensures n > 19n || result <= 121645100408832000n
+    ensures n > 20n || result <= 2432902008176640000n
+  {
     let k = i64(n);
     if (k <= 1n) {
       return 1n;
@@ -179,15 +208,24 @@ implementation {
   }
 
   // 3. IEEE 802.3 CRC-32 over linear memory bytes [0..len)
-  export fn crc32_mem(len) {
+  export fn crc32_mem(len)
+    requires len >= 0n && len <= 65536n
+    ensures result >= 0n && result <= 4294967295n
+  {
     let n = i64(len);
     let mut crc = 4294967295n;
     let mut i = 0n;
-    while (i < n) {
+    while (i < n)
+      invariant i >= 0n && i <= n
+      invariant crc >= 0n && crc <= 4294967295n
+    {
       let byteVal = i64(wasm_load8_u(i));
       crc = crc ^ byteVal;
       let mut bit = 0n;
-      while (bit < 8n) {
+      while (bit < 8n)
+        invariant bit >= 0n && bit <= 8n
+        invariant crc >= 0n && crc <= 4294967295n
+      {
         if ((crc & 1n) !== 0n) {
           crc = i64_ushr(crc, 1n) ^ 3988292384n;
         } else {
@@ -201,14 +239,19 @@ implementation {
   }
 
   // 4. Sieve of Eratosthenes in linear memory [0..limit], returns number of primes <= limit
-  export fn sieve_primes(limit) {
+  export fn sieve_primes(limit)
+    requires limit >= 0n && limit <= 65535n
+    ensures result >= 0n && result <= limit
+  {
     let n = i64(limit);
     if (n < 2n) {
       return 0n;
     }
     // Mark all entries [0..n] as candidate prime (1), 0 and 1 as composite (0)
     let mut i = 0n;
-    while (i <= n) {
+    while (i <= n)
+      invariant i >= 0n && i <= n + 1n
+    {
       wasm_store8(i, 1n);
       i = i + 1n;
     }
@@ -216,10 +259,14 @@ implementation {
     wasm_store8(1n, 0n);
 
     let mut p = 2n;
-    while (p * p <= n) {
+    while (p * p <= n)
+      invariant p >= 2n && p <= 256n
+    {
       if (i64(wasm_load8_u(p)) !== 0n) {
         let mut multiple = p * p;
-        while (multiple <= n) {
+        while (multiple <= n)
+          invariant multiple >= 0n && multiple <= n + p
+        {
           wasm_store8(multiple, 0n);
           multiple = multiple + p;
         }
@@ -229,7 +276,10 @@ implementation {
 
     let mut count = 0n;
     let mut k = 2n;
-    while (k <= n) {
+    while (k <= n)
+      invariant k >= 2n && k <= n + 1n
+      invariant count >= 0n && count <= k - 2n
+    {
       if (i64(wasm_load8_u(k)) !== 0n) {
         count = count + 1n;
       }
@@ -239,7 +289,10 @@ implementation {
   }
 
   // Internal helper: Lomuto partition with midpoint pivot over i64 array in linear memory
-  fn partition_i64(lo, hi) {
+  fn partition_i64(lo, hi)
+    requires lo >= 0n && lo < hi && hi < 8192n
+    ensures result >= lo && result <= hi
+  {
     let mid = lo + i64_ushr(hi - lo, 1n);
     let midVal = wasm_load64(mid * 8n);
     let hiVal = wasm_load64(hi * 8n);
@@ -249,7 +302,10 @@ implementation {
     let pivot = wasm_load64(hi * 8n);
     let mut storeIdx = lo;
     let mut j = lo;
-    while (j < hi) {
+    while (j < hi)
+      invariant j >= lo && j <= hi
+      invariant storeIdx >= lo && storeIdx <= j
+    {
       let cur = wasm_load64(j * 8n);
       if (cur <= pivot) {
         let tmp = wasm_load64(storeIdx * 8n);
@@ -266,7 +322,10 @@ implementation {
   }
 
   // 5. In-place recursive Quicksort over i64 array in linear memory [lo..hi] (element indices)
-  export fn quicksort_i64(lo, hi) {
+  export fn quicksort_i64(lo, hi)
+    requires lo >= 0n && hi < 8192n
+    ensures result >= 0n
+  {
     let l = i64(lo);
     let h = i64(hi);
     if (l >= h) {
@@ -286,29 +345,46 @@ implementation {
   }
 
   // Linear memory utility helpers (shared across Kernel, Rust, TS, Python, and Wasm)
-  export fn mem_write8(addr, val) {
+  export fn mem_write8(addr, val)
+    requires addr >= 0n && addr <= 65535n
+    ensures result == 0n
+  {
     wasm_store8(i64(addr), i64(val));
     return 0n;
   }
 
-  export fn mem_read8(addr) {
+  export fn mem_read8(addr)
+    requires addr >= 0n && addr <= 65535n
+    ensures result >= 0n && result <= 255n
+  {
     return i64(wasm_load8_u(i64(addr)));
   }
 
-  export fn mem_write64(addr, val) {
+  export fn mem_write64(addr, val)
+    requires addr >= 0n && addr <= 65528n
+    ensures result == 0n
+  {
     wasm_store64(i64(addr), i64(val));
     return 0n;
   }
 
-  export fn mem_read64(addr) {
+  export fn mem_read64(addr)
+    requires addr >= 0n && addr <= 65528n
+    ensures true
+  {
     return wasm_load64(i64(addr));
   }
 
-  export fn fill_pattern_bytes(len, seed) {
+  export fn fill_pattern_bytes(len, seed)
+    requires len >= 0n && len <= 65536n
+    ensures result == len
+  {
     let n = i64(len);
     let mut s = i64(seed);
     let mut i = 0n;
-    while (i < n) {
+    while (i < n)
+      invariant i >= 0n && i <= n
+    {
       s = i64_wrap_add(i64_wrap_mul(s, 6364136223846793005n), 1442695040888963407n);
       let b = i64_ushr(s, 24n) & 255n;
       wasm_store8(i, b);
@@ -317,11 +393,16 @@ implementation {
     return n;
   }
 
-  export fn fill_i64_array(count, seed) {
+  export fn fill_i64_array(count, seed)
+    requires count >= 0n && count <= 8192n
+    ensures result == count
+  {
     let n = i64(count);
     let mut s = i64(seed);
     let mut i = 0n;
-    while (i < n) {
+    while (i < n)
+      invariant i >= 0n && i <= n
+    {
       s = i64_wrap_add(i64_wrap_mul(s, 6364136223846793005n), 1442695040888963407n);
       wasm_store64(i * 8n, s);
       i = i + 1n;
@@ -329,10 +410,15 @@ implementation {
     return n;
   }
 
-  export fn verify_sorted_i64(count) {
+  export fn verify_sorted_i64(count)
+    requires count >= 0n && count <= 8192n
+    ensures result == 0n || result == 1n
+  {
     let n = i64(count);
     let mut i = 1n;
-    while (i < n) {
+    while (i < n)
+      invariant i >= 1n && i <= n + 1n
+    {
       let prev = wasm_load64((i - 1n) * 8n);
       let cur = wasm_load64(i * 8n);
       if (prev > cur) {
@@ -343,11 +429,16 @@ implementation {
     return 1n;
   }
 
-  export fn checksum_i64_array(count) {
+  export fn checksum_i64_array(count)
+    requires count >= 0n && count <= 8192n
+    ensures true
+  {
     let n = i64(count);
     let mut acc = 1469598103934665603n;
     let mut i = 0n;
-    while (i < n) {
+    while (i < n)
+      invariant i >= 0n && i <= n
+    {
       let v = wasm_load64(i * 8n);
       acc = i64_wrap_mul(acc ^ v, 1099511628211n);
       i = i + 1n;

@@ -115,17 +115,22 @@ domain IslxVM {
 }
 
 implementation {
-  fn make_locals() {
+  fn make_locals()
+    ensures len(result) == 64
+  {
     let mut arr = [];
     let mut i = 0;
-    while (i < 64) {
+    while (i < 64)
+      invariant i >= 0 && i <= 64
+      invariant len(arr) == i
+    {
       push(arr, i64(0));
       i = i + 1;
     }
     return arr;
   }
 
-  export fn execute(params) effects { vm_syscall } {
+  export fn execute(params) effects { vm_syscall } implements ExecuteBytecode {
     if (!is_obj(params)) {
       return { ok: false, status: "trapped", code: "corrupt-bytecode", fuelUsed: 0 };
     }
@@ -180,7 +185,9 @@ implementation {
           return { ok: false, status: "trapped", code: "oob-memory", fuelUsed: 0 };
         }
         let mut mi = 0;
-        while (mi < initLen) {
+        while (mi < initLen)
+          invariant mi >= 0 && mi <= initLen
+        {
           bytes_set(memory, mi, bytes_get(initMem, mi));
           mi = mi + 1;
         }
@@ -225,7 +232,12 @@ implementation {
     let shiftLimit64 = i64(64);
     let maskFF64 = i64(255);
 
-    while (true) {
+    while (true)
+      invariant fuelUsed >= 0 && fuelUsed <= maxFuel
+      invariant syscalls >= 0 && syscalls <= fuelUsed
+      invariant len(stack) >= 0 && len(stack) <= 256
+      invariant len(frameStack) >= 0 && len(frameStack) <= 63
+    {
       if (pc < 0 || pc >= codeLen) {
         return { ok: false, status: "trapped", code: "oob-pc", fuelUsed: fuelUsed };
       }
@@ -244,7 +256,8 @@ implementation {
           exitValue: i64_str(exitVal),
           fuelUsed: fuelUsed,
           memoryPrefixBase64: bytes_to_b64(bytes_slice(memory, 0, sliceLen)),
-          syscalls: syscalls
+          syscalls: syscalls,
+          callDepth: len(frameStack)
         };
       } else if (op === 0x01) {
         if (pc + 8 > codeLen) {
@@ -580,7 +593,10 @@ implementation {
         }
         let mut newLocals = make_locals();
         let mut ai = argc - 1;
-        while (ai >= 0) {
+        while (ai >= 0)
+          invariant ai >= -1 && ai <= argc - 1
+          invariant len(stack) >= ai + 1 && len(stack) <= 256
+        {
           newLocals[ai] = pop(stack);
           ai = ai - 1;
         }
@@ -600,7 +616,8 @@ implementation {
             exitValue: i64_str(retVal),
             fuelUsed: fuelUsed,
             memoryPrefixBase64: bytes_to_b64(bytes_slice(memory, 0, sliceLen)),
-            syscalls: syscalls
+            syscalls: syscalls,
+            callDepth: len(frameStack)
           };
         }
         pc = curFrame.returnPc;
@@ -626,8 +643,13 @@ implementation {
           return { ok: false, status: "trapped", code: "unauthorized-syscall", fuelUsed: fuelUsed };
         }
         syscalls = syscalls + 1;
-        let retStr = has_key(sysRes, "returnValue") && sysRes.returnValue !== null ? sysRes.returnValue : "0";
-        push(stack, i64(retStr));
+        let retRaw = has_key(sysRes, "returnValue") && sysRes.returnValue !== null ? sysRes.returnValue : "0";
+        // The host is untrusted: a malformed returnValue traps instead of crashing the VM.
+        let retParsed = i64_parse(retRaw);
+        if (!retParsed.ok) {
+          return { ok: false, status: "trapped", code: "invalid-syscall-result", fuelUsed: fuelUsed };
+        }
+        push(stack, retParsed.value);
       } else {
         return { ok: false, status: "trapped", code: "invalid-opcode", fuelUsed: fuelUsed };
       }

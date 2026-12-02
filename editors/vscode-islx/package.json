@@ -1,0 +1,105 @@
+{
+  "name": "islx-language",
+  "displayName": "ISLX — Executable Intent Specification Language",
+  "description": "Zero-dependency Language Server, TextMate syntax highlighting, live Challenger loophole & Decision diagnostics, quick-fixes, Dual-SMT verification, and MCP setup for .islx files in VS Code, Cursor, and Antigravity.",
+  "version": "2.1.0",
+  "publisher": "ship-gate",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ship-Gate/islx.git"
+  },
+  "type": "module",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "islx",
+    "formal-verification",
+    "specification",
+    "smt",
+    "wasm",
+    "rust",
+    "mcp"
+  ],
+  "activationEvents": [
+    "onLanguage:islx",
+    "onCommand:islx.challengeCurrentFile",
+    "onCommand:islx.proveCurrentFileSmt",
+    "onCommand:islx.copyMcpConfig"
+  ],
+  "main": "./extension.mjs",
+  "contributes": {
+    "languages": [
+      {
+        "id": "islx",
+        "aliases": [
+          "ISLX",
+          "islx"
+        ],
+        "extensions": [
+          ".islx"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "islx",
+        "scopeName": "source.islx",
+        "path": "./syntaxes/islx.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "islx",
+        "path": "./snippets/islx.code-snippets"
+      }
+    ],
+    "commands": [
+      {
+        "command": "islx.challengeCurrentFile",
+        "title": "ISLX: Challenge Current File (Adversarial Loophole Check)"
+      },
+      {
+        "command": "islx.proveCurrentFileSmt",
+        "title": "ISLX: Prove Current File (Dual-SMT Z3 + cvc5)"
+      },
+      {
+        "command": "islx.copyMcpConfig",
+        "title": "ISLX: Copy Agent MCP Config"
+      }
+    ],
+    "configuration": {
+      "title": "ISLX",
+      "properties": {
+        "islx.lsp.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the built-in zero-dependency .islx Language Server."
+        },
+        "islx.nodePath": {
+          "type": "string",
+          "default": "node",
+          "description": "Path to Node.js >= 20.20.2 executable used to run the ISLX LSP and CLI."
+        },
+        "islx.mcp.defaultClient": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "cursor",
+            "claude-desktop",
+            "antigravity"
+          ],
+          "default": "claude-code",
+          "description": "Default agent client when generating MCP configuration."
+        }
+      }
+    }
+  }
+}

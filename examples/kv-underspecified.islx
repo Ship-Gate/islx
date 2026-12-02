@@ -1,0 +1,143 @@
+domain IslxKvUnderspecified {
+  version: "0.1.0"
+
+  entity KvEntry {
+    key: String [unique]
+    value: String
+    version: Int
+    expiresAtMs: Int?
+    exists: Boolean
+
+    invariants {
+      version >= 0
+    }
+
+    lifecycle {
+      absent -> live
+      live -> live
+      live -> deleted
+      live -> expired
+      deleted -> live
+      expired -> live
+    }
+  }
+
+  entity VersionWatermark {
+    key: String [unique]
+    maxVersion: Int
+
+    invariants {
+      maxVersion >= 0
+    }
+  }
+
+  entity KvScanResult {
+    totalMatched: Int
+
+    invariants {
+      totalMatched >= 0
+    }
+  }
+
+  behavior PutEntry [effects: "writeJournal"] {
+    description: "Underspecified key-value write lacking explicit CAS conflict policy, TTL expiration boundary, and monotonic delete-tombstone watermark invariants."
+
+    input {
+      key: String
+      value: String
+      nowMs: Int
+      ttlMs: Int?
+      expectedVersion: Int?
+    }
+
+    output {
+      success: KvEntry
+    }
+
+    preconditions {
+      input.key != ""
+      input.nowMs >= 0
+    }
+
+    postconditions {
+      success implies {
+        result.version >= 1
+      }
+    }
+  }
+
+  behavior GetEntry {
+    description: "Read a key-value entry without specifying strict TTL boundary visibility."
+
+    input {
+      key: String
+      nowMs: Int
+    }
+
+    output {
+      success: KvEntry
+    }
+
+    preconditions {
+      input.key != ""
+      input.nowMs >= 0
+    }
+  }
+
+  behavior DeleteEntry [effects: "writeJournal"] {
+    description: "Delete a key-value entry without specifying CAS expectedVersion conflict policy or monotonic version tombstone preservation."
+
+    input {
+      key: String
+      nowMs: Int
+      expectedVersion: Int?
+    }
+
+    output {
+      success: VersionWatermark
+    }
+
+    preconditions {
+      input.key != ""
+      input.nowMs >= 0
+    }
+  }
+
+  behavior ScanPrefix {
+    description: "Scan entries matching a key prefix."
+
+    input {
+      prefix: String
+      nowMs: Int
+      limit: Int?
+    }
+
+    output {
+      success: KvScanResult
+    }
+  }
+
+  behavior CompactStore [effects: "writeJournal"] {
+    description: "Compact non-live entries."
+
+    input {
+      nowMs: Int
+    }
+
+    output {
+      success: KvScanResult
+    }
+  }
+
+  behavior RecoverStore [effects: "readJournal"] {
+    description: "Recover key-value store state from durable journal."
+
+    input {
+      nowMs: Int?
+    }
+
+    output {
+      success: KvScanResult
+    }
+  }
+}

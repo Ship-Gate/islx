@@ -1,0 +1,24 @@
+SPDX-License-Identifier: Elastic-2.0
+
+Copyright (c) 2026 Gentian Louis Mevlani / WholeStack / Ship-Gate.
+
+These files are licensed under the Elastic License 2.0 ("ELv2").
+You may obtain the canonical text of the Elastic License 2.0 at:
+
+    https://www.elastic.co/licensing/elastic-license
+    https://spdx.org/licenses/Elastic-2.0.html
+
+Under the Elastic License 2.0, you may use, copy, distribute, make available,
+and prepare derivative works of this software, subject to three core limitations:
+
+1. No Managed Service Resale: You may not provide the software to third parties
+   as a hosted or managed service, where the service provides users with access
+   to any substantial set of the features or functionality of the software.
+2. No License-Control Circumvention: You may not move, change, disable, or
+   circumvent the license key functionality in the software, or remove or
+   obscure any functionality protected by the license key.
+3. Notice Preservation: You may not alter, remove, or obscure any licensing,
+   copyright, or other notices of the licensor in the software.
+
+For commercial SaaS, OEM embedding, or ISLX Enterprise licensing inquiries,
+contact Gentian Louis Mevlani / WholeStack / Ship-Gate via https://islx.dev.

@@ -1,0 +1,57 @@
+# Threat Model & Authority Containment Specification
+
+## 1. Purpose & Boundary Definition
+
+This document specifies the exact authority boundary of the combined **ISLX + Jargonaut** architecture following P0 remediation of Falsification Probes 10A, 10B, and 10C.
+
+A sound authority model must distinguish **privileged side effects over protected resources** from **unrestricted pure computation**:
+
+- **Unrestricted Pure Computation (Not Privileged):** Evaluating deterministic, side-effect-free arithmetic in memory (for example, instantiating a pure numeric WebAssembly module such as `meridian-guard.wasm` with zero host imports, or evaluating `(amount * feeBps) / 10000n` in JavaScript/Python) touches no protected state, holds no credentials, mutates no workspace or ledger, and confers no approval standing. Preventing a local process from performing arithmetic in its own address space is neither possible nor a security objective.
+- **Protected Resources & Privileged Side Effects (Authority-Gated):** Any operation that mutates engine state, alters workspace scope, graduates or executes registered capabilities against a workspace, commits staged file mutations, reads quarantined secrets inside sandboxed runners, or authorizes financial/deployment actions MUST traverse an authenticated authority gate and fail closed when authorization or formal verification is absent.
+
+---
+
+## 2. Protected Resources & Privileged Side Effects
+
+| Boundary ID | Protected Resource / Side Effect | Enforcing Component | Required Authorization & Invariants |
+| :--- | :--- | :--- | :--- |
+| **B1. Peer Session & Nonce Ledger** | `<StateRoot>/Authority/{session.json, nonces.txt}` (`authority.enroll`, `authority.revoke`, owner-approved ops) | `PeerAuthority.swift` (`Engine.swift`) | Live parent kernel Mach `TASK_AUDIT_TOKEN` (`pid`, `pidVersion`, `SecCode` `cdhash`), code-signing policy check on every call, domain-separated Ed25519 signature (`Jargonaut.PeerAuthority.v1\0`) over exact `requestSha256`, `< 60s` freshness window, and atomic `flock` single-use nonce consumption. Active live sessions cannot be overwritten by other processes. |
+| **B2. Workspace Scope & Protected Paths** | `<StateRoot>/Background/configuration.json` (`scope.set`) and `Volition` protected paths (`permissions.json`, `.env*`, tests, `<StateRoot>`) | `Engine.swift`, `ForgedAbilityStore.swift`, `ShadowWorkspace.swift` | Changing scope (`scope.set`) requires authenticated `ownerApproved` peer grant. Narrowed ability scopes explicitly append `<StateRoot>` and `protectedPaths` to the deny list and verify descriptor identity (`TxFS.descriptorPath(fd)`). |
+| **B3. Forged Ability Graduation & Execution** | `<StateRoot>/Abilities/{staged, installed, records, runs}` (`forge.submit`, `forge.verify`, `forge.register`, `forge.run`, `forge.stage`) | `ForgedAbilityStore.swift`, `forge/cli-bridge.mjs` | Graduation (`forge.register`) requires Challenger (`0` loopholes), `ProgramIR`-to-contract Dual-SMT (`FORMAL_IMPLEMENTATION_AND_CONTRACT_PROVEN`), Wasm/IR hash binding, 8 Seatbelt fault probes (`0` false authorizations), and a live peer Ed25519 owner grant. Direct execution via `forge/cli-bridge.mjs` (`op: "run"`) is restricted to engine-staged `<AbilitiesRoot>/runs/.exec-*` copies matching a `graduated` `AbilityRecord`. |
+| **B4. Staged & Live Workspace Mutations** | `<StateRoot>/Transactions`, `<StateRoot>/Shadow` (`tx.stage`, `tx.publish`, `tx.rollback`, `tx.discard`, `shadow.publish`, `forge.publish`, `recovery.restore`, `archive.restore`) | `TransactionStore.swift`, `ShadowWorkspace.swift`, `Engine.swift` | Every mutating publication or rollback requires live `PeerAuthority.verifyApproval` bound to the exact request bytes and `stageDigest`, plus anchor verification that the workspace inode has not drifted. |
+| **B5. Sandboxed Subprocess Containment** | Network sockets, child process spawning, live filesystem writes, and user credentials (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/Library/Keychains`, `/etc/passwd`, `.env*`) | macOS Seatbelt (`/usr/bin/sandbox-exec`) in `forge/cli-bridge.mjs` and `meridian-escrow/server/stdio-host.mjs` | Kernel mandatory access control profile enforcing `(deny network*)`, `(deny process-fork)`, `(deny file-write*)` outside disposable scratch, and `(deny file-read-data)` on secret paths. |
+| **B6. Constitutional Risk, Spend & Sentinel Gates** | Dual-key constitution revisions, `maxAutonomousSpendCents`, `allowedRecipients`, and workspace assumption passports | `islx-agent-runtime/src/{agent-constitution,risk-router,sentinel-monitor,private-registry}.mjs` | Owner != Reviewer Ed25519 key separation, explicit `acceptChangeDigest` on policy weakening, recipient & spend caps, Sentinel invalidation on `package.json`/`.env` drift, and `islx.bound-verification-evidence.v2` hash verification prior to capability publication. |
+
+---
+
+## 3. Remediated Development & Runner Bypasses (Probes 10A, 10B, 10C)
+
+Exact machine-verifiable execution outputs and SHA-256 digests for Probes `10A`, `10B`, and `10C` (plus Boundaries `B1–B6`) are captured in [`artifacts/authority-containment-witness.json`](../artifacts/authority-containment-witness.json) via [`scripts/capture-authority-witness.mjs`](../scripts/capture-authority-witness.mjs) and regression-tested in [`tests/authority-containment-adversarial.test.mjs`](../tests/authority-containment-adversarial.test.mjs). All current local runs execute under Debug/Development policy (`dev-peer-cdhash+ed25519`); production authorization remains `NO_SHIP` until re-verified with an Apple `Developer ID Application`-signed desktop and engine binary.
+
+1. **Elimination of Unauthenticated XPC Claims & Direct `forge/cli-bridge.mjs` Runner Bypass (Falsification Probe 10A)**
+   - *Prior Defect (Falsification Probe 10A):* (a) Callers passing `codeSigned: true` to `issueJargonautXpcTicket` in `packages/integrations/jargonaut-bridge.mjs` could obtain an in-process production ticket without verifying an on-disk Apple `Developer ID Application` signature, or attempt to forge plain XPC ticket JSON without the host channel secret; and (b) invoking `node forge/cli-bridge.mjs '{"op":"run","pkgDir":"/path/to/unverified.jability",...}'` (or `op: "stage_plan"`) directly from the command line bypassed `ForgedAbilityStore.usable` and executed ungraduated, spoofed `.exec-*`, or `NO_SHIP` ability packages.
+   - *Remediation:* `issueJargonautXpcTicket` runs `/usr/bin/codesign -dv --verbose=4` against `verifyBinaryPath` and forces `productionCodeSigned: false` (`XPC_NOT_CODE_SIGNED`) unless `Authority=Developer ID Application:` is verified on disk, while `verifyJargonautXpcTicket` rejects forged plain-JSON tickets lacking the private `HOST_XPC_CHANNEL_SECRET` Symbol (`XPC_AUTH_REQUIRED`). Simultaneously, `forge/cli-bridge.mjs` (`op: "run"` and `op: "stage_plan"`) enforces `assertGraduatedEngineExecutionCopy`, requiring `pkgDir` to resolve to `<AbilitiesRoot>/runs/.exec-*` with a byte-exact `ForgedAbilityStore` artifact digest matching `<AbilitiesRoot>/records/<digest>.json` in `stage: "graduated"`, `verification.passed === true`, verified peer `authorization.authority` (never `none` or `dev-unauthenticated-flag`), and intact `installedPath` bytes (`AUTHORITY_CONTAINMENT_REFUSED`).
+
+2. **Elimination of `dev-unauthenticated-flag` (`PeerAuthority.swift` — Falsification Probe 10B)**
+   - *Prior Defect (Falsification Probe 10B):* When `Policy.development` was active and `<StateRoot>` began with `/private/tmp/jargonaut-` without an existing `Authority` directory, `PeerAuthority.verifyApproval` returned `"dev-unauthenticated-flag"` for bare `"ownerApproved": true` requests with no enrolled peer and no Ed25519 grant.
+   - *Remediation:* Deleted the `/private/tmp/jargonaut-*` fallback completely. Whenever `enrolledSession(stateRoot:)` is `nil`, `verifyApproval` unconditionally throws `TransactionError.refused` under both `.development` and `.production` policies.
+
+3. **Active Peer Session Takeover Prevention (`PeerAuthority.swift` — Falsification Probe 10C)**
+   - *Prior Defect (Falsification Probe 10C):* Under `Policy.development` (`dev-peer-cdhash+ed25519`), `PeerAuthority.enrollCaller` allowed any ad-hoc signed process running under the same UID (such as a child process spawned by an agent) to call `authority.enroll` and overwrite an active desktop peer's `Authority/session.json` with its own Ed25519 public key.
+   - *Remediation:* Inside the exclusive `Authority/.authority.lock` critical section, `enrollCaller` inspects any existing `session.json` via kernel Mach `TASK_AUDIT_TOKEN` (`livePeer(pid: existing.pid)`). If the enrolled peer process is still alive (`liveExisting.pidVersion == existing.pidVersion && liveExisting.cdhash == existing.cdhash`) and the caller is not that exact process instance (`peer.pid != existing.pid || peer.pidVersion != existing.pidVersion`), `enrollCaller` refuses the enrollment. Session replacement requires either authenticated `authority.revoke` by the enrolled peer or termination of the enrolled peer process.
+
+---
+
+## 4. Explicit Remaining Limitations & Production `NO_SHIP` Status
+
+1. **Production Apple Developer ID Signing Not Provisioned (`NO_SHIP`)**
+   - `PeerAuthority.Policy.production` derives its XPC/peer code-signing requirement (`anchor apple generic and certificate leaf[subject.OU] = "<TeamID>"` + hardened runtime `0x10000`) from the engine binary's own `Developer ID Application` signature.
+   - Because no Apple Developer ID certificate is provisioned in this environment, `PeerAuthority.productionRequirementText()` evaluates to `nil`, Release-mode `authority.enroll` fails closed, `issueJargonautXpcTicket` sets `productionCodeSigned: false`, and both `packageJargonautAbility` and `Engine.swift` emit `releaseVerdict: "NO_SHIP"` (`verdict: "NO_SHIP"`).
+   - **Status:** Production authority remains **`NO_SHIP` (Blocked by external prerequisite)** until independently demonstrated with an Apple Developer ID-signed desktop peer and engine binary.
+
+2. **macOS Same-UID Discretionary Access Control (DAC) Outside Seatbelt**
+   - When the `jargonaut` CLI and `<StateRoot>` operate under the user's normal macOS UID without a separate-UID `LaunchDaemon` or App Sandbox container, an **un-sandboxed** native process running as the same UID could bypass the `jargonaut` binary entirely and modify user-owned files on disk via raw POSIX filesystem calls.
+   - Containment against untrusted agent/ability code therefore relies on running untrusted execution inside macOS Seatbelt (`sandbox-exec`)—where `<StateRoot>`, live workspace writes, process forks, network egress, and secret files are kernel-denied—while all requests entering `jargonaut`, `forge/cli-bridge.mjs`, and `islx-agent-runtime` enforce cryptographic and Mach `audit_token` checks. Full protection against un-sandboxed same-UID processes requires a separate-UID privileged helper (`LaunchDaemon` / XPC service) or TCC-isolated container.
+
+3. **Initial Cold-Start Enrollment in Development Mode**
+   - Under `Policy.development` (Debug builds only), if `<StateRoot>/Authority/session.json` does not yet exist (or the previously enrolled PID has exited), the first local signed process to invoke `authority.enroll` claims the session. Once enrolled and alive, no second process can overwrite that session. Under `Policy.production` (Release builds), cold-start enrollment itself is restricted to binaries signed by the matching Apple `Developer ID Application` Team ID with hardened runtime enabled.

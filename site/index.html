@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Software should survive its own rewrite — The ISLX Manifesto</title>
+  <meta name="description" content="The ISLX manifesto for executable intent, replaceable implementations, and evidence earned under failure.">
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="canonical" href="https://islx.dev/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Software should survive its own rewrite — The ISLX Manifesto">
+  <meta property="og:description" content="An argument for executable intent, backed by experiments you can inspect.">
+  <meta property="og:url" content="https://islx.dev/">
+  <link rel="icon" href="./assets/islx.png" type="image/png">
+  <link rel="preload" href="./assets/bodoni-moda.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./site.js" type="module"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast">
+    <div class="mast-inner wrap">
+      <a class="wordmark" href="#top" aria-label="ISLX home"><span>ISL</span><img src="./assets/metallic-x.png" width="23" height="27" alt=""></a>
+      <a href="#references">References</a>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <article aria-labelledby="manifesto-title">
+      <header class="article-header">
+        <div class="wrap cover">
+          <p class="folio">The ISLX Manifesto <span>1.0</span></p>
+          <h1 id="manifesto-title">Software should survive<br class="title-break"> <em>its own rewrite.</em></h1>
+          <div class="opening">
+            <p class="deck">The unit of continuity in software should be its guarantees.</p>
+            <p>Imagine rewriting a ledger in a new language. The syntax can change, the database can change, and every line of the old implementation can disappear. A transfer still cannot create money. A retry still cannot debit twice. A process crash still cannot make a half-written transaction appear committed. Those promises are the system you were asked to preserve.</p>
+          </div>
+        </div>
+      </header>
+
+      <div class="wrap document">
+        <aside class="contents">
+          <nav aria-label="Manifesto contents">
+            <p>Contents</p>
+            <ol>
+              <li><a href="#intent">Write down intent</a></li>
+              <li><a href="#failure">Test the specification</a></li>
+              <li><a href="#rewrite">Make rewrites answerable</a></li>
+              <li><a href="#inheritance">Carry evidence forward</a></li>
+              <li><a href="#limits">Say what we learned</a></li>
+              <li><a href="#references">References</a></li>
+            </ol>
+          </nav>
+        </aside>
+
+        <div class="manuscript">
+          <section id="intent" aria-labelledby="intent-title">
+            <h2 id="intent-title">Write down what must hold.</h2>
+            <p>A codebase records thousands of decisions in the same medium. Some express business rules. Some accommodate a runtime. Some survived a bug fix whose original rationale has vanished. As agents take on more implementation work, every rewrite asks them to infer which of those decisions deserve to outlive the code. That is a poor way to preserve knowledge.</p>
+            <p>ISLX gives those decisions a place to live. A specification states invariants, preconditions, postconditions, permissions, and permitted effects. An optional implementation block supplies executable behavior. Both belong to the same language, and the system records approved semantic changes against content-addressed versions of the specification. The idea has roots in Hoare’s formal treatment of what must be true before and after a program executes. <sup><a href="#ref-hoare" aria-label="Reference 1">[1]</a></sup></p>
+            <p>Start with the questions a rewrite would otherwise force someone to answer from scratch. Can an expired entry be revived with the old version number? When is a write durable? Which effects can escape a transaction that fails? Every precise answer is something the next implementation can be held to.</p>
+          </section>
+
+          <section id="failure" aria-labelledby="failure-title">
+            <h2 id="failure-title">A passing test can expose a weak specification.</h2>
+            <p>If an implementation can return success on every request and still satisfy the rules, the rules admit behavior the author probably never intended. ISLX’s Challenger checks for degenerate realizations before a candidate earns credit for passing. The ledger experiments exercise loopholes such as ignoring the recipient, inflating balances, and accepting a blind retry.</p>
+            <p>The next step is to put an implementation in a situation where its shortcuts matter. Compare observed state and effects with an independent reference. Introduce faults in a repeatable order. Keep enough of the failing execution to replay it. Differential testing found defects in mature C compilers, and deterministic simulation let FoundationDB exercise failures throughout development. ISLX draws on both approaches. <sup><a href="#ref-csmith" aria-label="Reference 3">[3]</a></sup> <sup><a href="#ref-foundation" aria-label="Reference 4">[4]</a></sup></p>
+            <p>A seed is a route through the system. Five hundred passing seeds establish what happened along those routes. The specifications, oracle, and fault model tell you which questions the experiment can answer.</p>
+          </section>
+
+          <section id="rewrite" aria-labelledby="rewrite-title">
+            <h2 id="rewrite-title">Hold every implementation to the same contract.</h2>
+            <p>The 1.0 compiler can interpret a checked program in the reference kernel or emit Rust, strict TypeScript, and Python. It also has a native WebAssembly backend for a supported subset. Deterministic lowering reuses the same source when a target changes. Each runtime’s behavior remains a claim we can check.</p>
+            <p><strong>The experiment.</strong> Four agents each built or specified a transactional key-value store, then applied a second task that added an atomic compare-and-increment operation. The build covered compare-and-swap versions, expiry, tombstones, range scans, and crash recovery. All arms received the same ABI. Arms C and D also received the same 100-seed development harness. Held-out grading covered 500 build seeds and 200 patch seeds. Real repository work is central to benchmarks such as SWE-bench. Here the fixed tasks and fault oracle let us compare authoring strategies on the same work. <sup><a href="#ref-swe" aria-label="Reference 5">[5]</a></sup></p>
+
+        <figure class="proof" aria-labelledby="proof-title" aria-describedby="proof-caption">
+          <div class="proof-heading">
+            <h2 id="proof-title">IslxKV / Held-out fault study</h2>
+            <span>700 seeds</span>
+          </div>
+          <table class="matrix">
+            <caption class="sr-only">Required target results across two tasks and four study arms</caption>
+            <colgroup><col></colgroup>
+            <colgroup span="3"></colgroup>
+            <colgroup span="3"></colgroup>
+            <thead>
+              <tr class="task-head">
+                <td></td>
+                <th scope="colgroup" colspan="3">Build · 500</th>
+                <th scope="colgroup" colspan="3">Patch · 200</th>
+              </tr>
+              <tr class="target-head">
+                <th scope="col">Arm</th>
+                <th scope="col"><abbr title="Rust">RS</abbr></th>
+                <th scope="col"><abbr title="TypeScript">TS</abbr></th>
+                <th scope="col"><abbr title="Python">PY</abbr></th>
+                <th scope="col"><abbr title="Rust">RS</abbr></th>
+                <th scope="col"><abbr title="TypeScript">TS</abbr></th>
+                <th scope="col"><abbr title="Python">PY</abbr></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-arm="A">
+                <th scope="row">A</th>
+                <td><span class="cell">500</span></td><td><span class="cell">500</span></td><td><span class="cell">500</span></td>
+                <td><span class="cell">200</span></td><td><span class="cell">200</span></td><td><span class="cell">200</span></td>
+              </tr>
+              <tr data-arm="B">
+                <th scope="row">B</th>
+                <td><span class="cell cell-missing">—<span class="sr-only"> Missing target</span></span></td>
+                <td><span class="cell cell-missing">—<span class="sr-only"> Missing target</span></span></td>
+                <td><span class="cell cell-missing">—<span class="sr-only"> Missing target</span></span></td>
+                <td><span class="cell cell-missing">—<span class="sr-only"> Missing target</span></span></td>
+                <td><span class="cell cell-missing">—<span class="sr-only"> Missing target</span></span></td>
+                <td><span class="cell cell-missing">—<span class="sr-only"> Missing target</span></span></td>
+              </tr>
+              <tr class="matrix-islx" data-arm="C">
+                <th scope="row">C</th>
+                <td><span class="cell">500</span></td><td><span class="cell">500</span></td><td><span class="cell">500</span></td>
+                <td><span class="cell">200</span></td><td><span class="cell">200</span></td><td><span class="cell">200</span></td>
+              </tr>
+              <tr data-arm="D">
+                <th scope="row">D</th>
+                <td><span class="cell">500</span></td><td><span class="cell">500</span></td><td><span class="cell">500</span></td>
+                <td><span class="cell">200</span></td><td><span class="cell">200</span></td><td><span class="cell">200</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="matrix-result" id="matrix-result" role="status">Values count passing seeds. A dash means the target was missing.</p>
+          <figcaption id="proof-caption"><span>Rust · TypeScript · Python</span><a href="./evidence/empirical-4arm-report.json">Study data <span aria-hidden="true">↗</span></a></figcaption>
+        </figure>
+
+            <p>Arms A, C, and D passed on Rust, TypeScript, and Python. Arm C also passed in the reference kernel, with all three language targets generated from a single ISLX source. Arm B delivered JavaScript only and missed the multi-target requirement.</p>
+            <p>Arm C authored 14,886 bytes for the build. Arm A authored 64,319 and Arm D authored 56,452. Under the study’s cost model, C earned <strong>4.03×</strong> the verified capability yield of A and <strong>3.57×</strong> that of D. Yield divides preset accepted task value by modeled end-to-end cost. Token counts came from a source-size estimate, time was self-reported, and each arm had one agent. The result measures this build and its follow-up patch.</p>
+          </section>
+
+          <section id="inheritance" aria-labelledby="inheritance-title">
+            <h2 id="inheritance-title">Make verification accumulate.</h2>
+            <p>Rebuilding a component from a prompt costs more than writing it again. The team must recover the assumptions and decide which old evidence still applies. A reusable component should make its version, dependencies, and verification evidence inspectable at the point of use.</p>
+            <p>Forge binds recorded checks to an integrity-protected capability envelope. The linker checks effects through imports. Necula’s proof-carrying code provides the inspiration for making evidence travel with code. In Forge, that evidence consists of recorded checks with an explicit scope. <sup><a href="#ref-pcc" aria-label="Reference 2">[2]</a></sup></p>
+            <p><strong>The example.</strong> IslxAuditVault composes the codec and Merkle seal in 108 lines. The 629-line baseline counts the vault plus both capability implementations. The savings are 521 lines of shared source the vault can reference by version, while the composed vault still has its own verification obligations. <a href="./evidence/forge-wasm-report.json">Forge experiment record</a>.</p>
+          </section>
+
+          <section id="limits" aria-labelledby="limits-title">
+            <h2 id="limits-title">Publish the result that complicates the claim.</h2>
+            <p>We expected a semantic diff to help reviewers identify behavior changes. Across 12 short, paired, synthetic cases, both blinded reviewers scored 12 out of 12. Git took 16.2 seconds. Lens took 24.2 seconds. This experiment favored Git on time and found equal accuracy. Longer rewrites and human reviewers would test a different claim. <a href="./evidence/empirical-review-report.json">Blinded review record</a>.</p>
+            <p>The 1.0 implementation is a development research artifact. The language specification defines the execution and effect rules. The experiments document observations under selected workloads. The case for executable intent gets stronger when separate teams can recover the same behavior from the contract, when a wider fault model still agrees with the oracle, and when a reader can reproduce a result without taking anyone’s word for it.</p>
+            <p class="last-line">What a system promises should remain legible after the people, languages, and runtimes that built it have changed.</p>
+          </section>
+
+          <section class="appendix" id="artifact" aria-labelledby="artifact-title">
+            <p class="folio">Executable exhibit</p>
+            <h2 id="artifact-title">Run a piece of the evidence.</h2>
+            <p>The ISLX emitter produced this 1,394-byte WebAssembly module. The CLI matched five algorithm checks against the reference kernel. This exhibit runs three exports from the compiled module directly in your browser.</p>
+
+        <form class="console" id="wasm-demo">
+          <div class="console-head"><label for="algorithm">Wasm export</label><span>i64 output</span></div>
+          <div class="console-controls">
+            <select id="algorithm" name="algorithm">
+              <option value="fib">Fibonacci (92)</option>
+              <option value="fact">Factorial (20)</option>
+              <option value="crc">CRC-32 (“123456789”)</option>
+            </select>
+            <button class="button button-small" type="submit" disabled>Run</button>
+          </div>
+          <output id="wasm-result" for="algorithm" aria-live="polite">Choose an export and run it.</output>
+          <noscript><p>Enable JavaScript to run the compiled module in this browser.</p></noscript>
+        </form>
+
+            <p class="document-links">
+              <a href="./evidence/wasm-kernels.islx" download>ISLX source</a>
+              <a href="./evidence/wasm-kernels.wasm" download>Compiled Wasm</a>
+              <a href="./evidence/wasm-cli-checks.json">CLI parity record</a>
+            </p>
+          </section>
+
+          <section class="appendix" id="references" aria-labelledby="references-title">
+            <h2 id="references-title">References</h2>
+            <ol class="bibliography">
+              <li id="ref-hoare"><a href="https://doi.org/10.1145/363235.363259">C. A. R. Hoare. <cite>An Axiomatic Basis for Computer Programming.</cite></a> Communications of the ACM, 1969.</li>
+              <li id="ref-pcc"><a href="https://doi.org/10.1145/263699.263712">George C. Necula. <cite>Proof-Carrying Code.</cite></a> POPL, 1997.</li>
+              <li id="ref-csmith"><a href="https://www.flux.utah.edu/paper/yang-pldi11/">Xuejun Yang et al. <cite>Finding and Understanding Bugs in C Compilers.</cite></a> PLDI, 2011.</li>
+              <li id="ref-foundation"><a href="https://www.foundationdb.org/files/fdb-paper.pdf">Jingyu Zhou et al. <cite>FoundationDB: A Distributed Unbundled Transactional Key Value Store.</cite></a> SIGMOD, 2021.</li>
+              <li id="ref-swe"><a href="https://proceedings.iclr.cc/paper_files/paper/2024/hash/edac78c3e300629acfe6cbe9ca88fb84-Abstract-Conference.html">Carlos E. Jimenez et al. <cite>SWE-bench: Can Language Models Resolve Real-World GitHub Issues?</cite></a> ICLR, 2024.</li>
+            </ol>
+            <p><a href="./evidence/ISLX-1.0-SPEC.md">ISLX 1.0 Language and Verification Specification</a></p>
+          </section>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="wordmark" href="#top" aria-label="ISLX, back to top"><span>ISL</span><img src="./assets/metallic-x.png" width="23" height="27" alt=""></a>
+      <small>ISLX 1.0 · Research implementation</small>
+    </div>
+  </footer>
+</body>
+</html>

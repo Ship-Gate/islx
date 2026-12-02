@@ -1,0 +1,28 @@
+{
+  "id": "patch-policy-v2",
+  "summary": "Switch webhook deduplication policy to strict-dedup-by-provider-tx and require non-empty providerTxId",
+  "expectRevision": 1,
+  "expectGraphHash": "7d55f0291b483898d139b2dc7c7037b6fc7064ad65a8940e2be15b8761709af6",
+  "updateDecisions": {
+    "late-or-duplicate-webhook": "strict-dedup-by-provider-tx"
+  },
+  "addContracts": [
+    {
+      "id": "behavior.HandleSettlementWebhook.post.providerTxDedup",
+      "kind": "postcondition",
+      "scope": "behavior",
+      "behavior": "HandleSettlementWebhook",
+      "condition": "success",
+      "expression": "result.providerTxId != \"\""
+    }
+  ],
+  "approval": {
+    "kind": "islx.patch.approval.v1",
+    "approver": "owner:islx-governance-example",
+    "scheme": "ed25519",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAitwbk1za8s6wq3e4l+qMYKAt+E2SC/XKDaMH+xnAfh4=\n-----END PUBLIC KEY-----\n",
+    "signedPayloadHash": "a72a461543ec84a59baa46d9859143beaf663ea8bf13bf5289d408f2757702aa",
+    "signature": "4kaOxsVRO+x4kcIrtGtrbusrYY7Sqz7VkAYN83ot19npvg+Efq8DO1aO2r5iA0ki+RIABAaeTWRKOZnMpUvtBA==",
+    "timestamp": "2026-01-01T00:00:00.000Z"
+  }
+}
