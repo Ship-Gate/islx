@@ -21,6 +21,6 @@ See [docs/THREAT-MODEL-AND-AUTHORITY-CONTAINMENT.md](docs/THREAT-MODEL-AND-AUTHO
 
 ## 2. Reporting a Vulnerability or Adversarial Counterexample
 
-- **Security vulnerabilities:** Report privately via GitHub Security Advisories on `Ship-Gate/islx` or email WholeStack Security (`security@islx.dev`) with reproduction steps, affected commit/hash, and observed effect.
+- **Security vulnerabilities:** Report privately via GitHub Security Advisories on `Ship-Gate/islx` or email `founder@islx.dev` with reproduction steps, affected commit/hash, and observed effect.
 - **Adversarial specification / compiler counterexamples:** Submit reproducibly through the [ISLX Public Falsification Challenge](https://islx.dev/) or open a minimal `.islx` specimen against the public benchmark repository (`islx-public/`).
 - **Release Halt Rule:** Any confirmed unauthorized protected effect in a supported configuration immediately halts release (`NO_SHIP`) until remediated, regression-tested, and recorded in the Public Falsification Ledger.
