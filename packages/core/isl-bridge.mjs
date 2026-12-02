@@ -39,6 +39,15 @@ export async function ensureKernelLoaded() {
   return null;
 }
 
+/**
+ * Parse an `implementation { ... }` body with the preloaded kernel parser, keeping the
+ * function `requires`/`ensures` that IR canonicalization drops. Returns null without a kernel.
+ */
+export function parseImplementationViaKernel(source, { domain = 'Unknown' } = {}) {
+  if (!source || typeof preloadedKernel?.parseImplementation !== 'function') return null;
+  return preloadedKernel.parseImplementation(source, { domain });
+}
+
 export function getKernelBridgeStatus() {
   return {
     available: Boolean(preloadedKernel?.compileExecutableIslx),

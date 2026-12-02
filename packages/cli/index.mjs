@@ -432,7 +432,7 @@ async function handleChallenge(args, flags, io) {
     return 1;
   }
 
-  const challenge = runChallenger(compiled.canonicalGraph);
+  const challenge = runChallenger(compiled.canonicalGraph, { implementationSource: compiled.ast?.implementationSource });
   if (flags.json) {
     printOutput(io, challenge, true);
   } else {
@@ -526,7 +526,7 @@ async function handleLens(flags, io) {
     throw new Error(`Failed to compile spec: ${JSON.stringify(compiled.errors)}`);
   }
   const graph = compiled.canonicalGraph;
-  const challengerReport = runChallenger(graph);
+  const challengerReport = runChallenger(graph, { implementationSource: compiled.ast?.implementationSource });
 
   const outDir = flags.out ? resolve(process.cwd(), flags.out === true ? 'artifacts' : flags.out) : null;
   let evidenceReport = null;

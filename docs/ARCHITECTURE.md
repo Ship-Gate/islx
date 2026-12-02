@@ -81,7 +81,7 @@ sequenceDiagram
 ```
 
 Security controls enforced by `packages/worlds/stdio-sandbox.mjs`:
-- **macOS Seatbelt SBPL (`buildSeatbeltProfile`)**: Denies `network*`, `process-fork`, `file-write*` (except `/dev/null` and `/dev/zero`), global `process-exec` (restricted to the resolved candidate runtime binary), and `file-read-data` on `/etc/passwd`, `~/.ssh`, `~/.aws`, `.env*` files, and `<islx-workspace>/packages` (kernel subpath blocking prevents symlink traversal).
+- **macOS Seatbelt SBPL (`buildSeatbeltProfile`)**: Denies `network*`, `process-fork`, `file-write*` (except `/dev/null` and `/dev/zero`), global `process-exec` (restricted to the resolved candidate runtime binary), and `file-read-data` on `/etc/passwd`, `~/.ssh`, `~/.aws`, `.env*` files, and this install's ISLX `packages/` directory (kernel subpath blocking prevents symlink traversal).
 - **Frame Flooding & Malformed Output Defense**: `DEFAULT_MAX_FRAME_BYTES = 4 * 1024 * 1024` (4 MiB). Exceeding this buffer immediately triggers `SIGKILL` and records an `oversized-stdout-frame` security violation; non-JSON stdout lines record `malformed-json-line`.
 - **Effect Authority Gate**: Any `effect` frame not present in `DECLARED_STDIO_EFFECTS` (`reserve`, `submit`, `lookup`, `settle`, `readJournal`, `writeJournal`, `now`, `vm_syscall`) or absent from the graph's `declaredEffects` is rejected with `{ ok: false, status: "blocked", code: "undeclared-effect" }` and logged as a security violation.
 

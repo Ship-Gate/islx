@@ -1,32 +1,37 @@
 # `@islx/cli` — Executable Intent Specification Language, Deterministic Compiler & MCP Verification Layer
 
-> **Version:** `3.0.1` (Open-Core Release) · **License:** `(Apache-2.0 AND Elastic-2.0)` (see [`LICENSE`](LICENSE) & [`TRADEMARK.md`](TRADEMARK.md))  
-> **npm:** [`@islx/cli`](https://www.npmjs.com/package/@islx/cli) & [`@islx/mcp`](https://www.npmjs.com/package/@islx/mcp) · **Runtime:** Node.js `>=20.20.2` ESM · **Dependencies:** `0` (`"dependencies": {}`)  
+> **Version:** `3.0.3` (Open-Core Release) · **License:** `(Apache-2.0 AND Elastic-2.0)` (see [`LICENSE`](LICENSE) & [`TRADEMARK.md`](TRADEMARK.md))
+> **npm:** [`@islx/cli`](https://www.npmjs.com/package/@islx/cli) & [`@islx/mcp`](https://www.npmjs.com/package/@islx/mcp) · **Runtime:** Node.js `>=20.20.2` ESM · **Dependencies:** `0` (`"dependencies": {}`)
 > **Live Monograph:** **[https://islx.dev](https://islx.dev)** · **Browser Playground:** **[https://islx.dev/play](https://islx.dev/play)**
 
 **ISLX** separates software into a permanent **Normative Plane** (entities, invariants, permissions, pre/postconditions, explicit human hazard resolutions, and algebraic effect bounds) and a disposable **Executable Plane** (`islx-ir/v1` `ProgramIR`), lowering supported specifications with **`0` target-codegen LLM tokens** to **W3C WebAssembly 1.0 (`.wasm`), ARM64/x86_64 Rust, Strict TypeScript, Python 3, and Solidity (`^0.8.24` / ERC-7201)** while emitting independently replayable cryptographic receipts (`islx.verification-receipt/v1`).
 
 ---
 
-## Quickstart: Install in One Command
+## Start an ISLX project
 
 Requires **Node.js `>= 20.20.2`** (`0` third-party npm runtime dependencies):
 
 ```bash
-# Install locally in a project (provides `islx` CLI + ESM SDK) or globally
-npm install @islx/cli
-
-# Or install the CLI and standalone MCP server globally
-npm install -g @islx/cli @islx/mcp
-
-# Run `islx` directly
-islx check examples/transfer.islx --decisions examples/decisions.json
+npm install -g @islx/cli
+islx init my-law
+cd my-law
+islx test
+islx run add 19 23
+islx build
 ```
+
+The starter builds `build/main.wasm`. Use `islx help build` to discover other targets or `islx doctor` to check optional tools. See [project settings and test cases](docs/QUICKSTART-AND-MCP-SETUP.md).
+
+In Open-Core, run `islx pr` inside a TypeScript Git checkout to find behavior changes and get concrete inputs to replay. [TypeScript review quickstart](docs/QUICKSTART-AND-MCP-SETUP.md#review-a-typescript-branch)
 
 ### Connect to Your Coding Agent via MCP (`Claude Code`, `Codex`, `Cursor`, `Claude Desktop`, `Antigravity`)
 
 ```bash
-# Print ready-to-paste MCP client configuration (never modifies $HOME implicitly)
+# Claude Code: add the ISLX MCP server to the current project
+claude mcp add islx -- npx -y @islx/mcp
+
+# Other clients: print ready-to-paste MCP client configuration (never modifies $HOME implicitly)
 islx mcp --print-config --client claude-code
 islx mcp --print-config --client codex
 islx mcp --print-config --client cursor

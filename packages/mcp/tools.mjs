@@ -1,9 +1,9 @@
 // ISLX MCP Tool Definitions & Execution Handlers (Zero External Dependencies).
 // Exposes 8 production ISLX tools over Model Context Protocol (`tools/list`, `tools/call`).
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_CODEC_DECISIONS,
@@ -52,18 +52,48 @@ async function getStandardRegistry() {
   return registry;
 }
 
+function realOrLexical(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return resolve(p);
+  }
+}
+
+// Workspace confinement: agent-supplied paths may only resolve (after symlinks)
+// inside the workspace root (ISLX_MCP_ROOT or the server cwd) or the package's
+// own bundled examples. Anything else is refused before it is read.
+function getMcpWorkspaceRoot() {
+  const override = process.env.ISLX_MCP_ROOT;
+  return resolve(override && override.trim() ? override : process.cwd());
+}
+
+function confineToWorkspace(absPath, requested) {
+  const root = getMcpWorkspaceRoot();
+  const real = realOrLexical(absPath);
+  const allowed = [realOrLexical(root), realOrLexical(EXAMPLES_DIR)];
+  if (!allowed.some((r) => real === r || real.startsWith(r.endsWith(sep) ? r : r + sep))) {
+    throw new Error(`PATH_OUTSIDE_WORKSPACE: "${requested}" resolves outside the MCP workspace root (${root})`);
+  }
+  return real;
+}
+
 function resolveInputPath(filePath) {
   if (!filePath || typeof filePath !== 'string') {
     throw new Error('filePath must be a non-empty string');
   }
+  const root = getMcpWorkspaceRoot();
   if (isAbsolute(filePath)) {
-    return filePath;
+    return confineToWorkspace(filePath, filePath);
   }
-  const repoCandidate = resolve(REPO_ROOT, filePath);
-  if (existsSync(repoCandidate)) {
-    return repoCandidate;
+  const rootCandidate = resolve(root, filePath);
+  if (!existsSync(rootCandidate)) {
+    const repoCandidate = resolve(REPO_ROOT, filePath);
+    if (existsSync(repoCandidate)) {
+      return confineToWorkspace(repoCandidate, filePath);
+    }
   }
-  return resolve(process.cwd(), filePath);
+  return confineToWorkspace(rootCandidate, filePath);
 }
 
 function loadSourceInput({ source = null, filePath = null, filename = null } = {}, label = 'spec.islx') {
@@ -610,7 +640,7 @@ async function handleChallengeSpec(args = {}) {
 
   const fuzzTrials = Number.isInteger(args.fuzzTrials) ? args.fuzzTrials : 64;
   const fuzzSeed = Number.isInteger(args.fuzzSeed) ? args.fuzzSeed : 1337;
-  const ch = runChallenger(compiled.canonicalGraph, { fuzzTrials, fuzzSeed });
+  const ch = runChallenger(compiled.canonicalGraph, { fuzzTrials, fuzzSeed, implementationSource: compiled.ast?.implementationSource });
 
   return formatToolResult({
     ok: true,
@@ -710,7 +740,7 @@ async function handleProveSmt(args = {}) {
   }
 
   // Clean fallback while @smt-prover finishes
-  const ch = runChallenger(compiled.canonicalGraph, { fuzzTrials: 64, fuzzSeed: 1337 });
+  const ch = runChallenger(compiled.canonicalGraph, { fuzzTrials: 64, fuzzSeed: 1337, implementationSource: compiled.ast?.implementationSource });
   const z3Exists = existsSync('/opt/homebrew/bin/z3');
   const cvc5Exists = existsSync(join(homedir(), '.local/bin/cvc5'));
   return formatToolResult({

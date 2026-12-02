@@ -4,11 +4,32 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_REPO_ROOT = resolve(__dirname, '..', '..');
+
+// An npm or npx install lives under node_modules. Its absolute path differs on every machine and
+// moves when Node is upgraded, so a config that names it breaks; point clients at the published
+// @islx/mcp package instead, pinned to this version so every teammate verifies with the same parser.
+function isPackageInstall(root) {
+  return root.split(sep).includes('node_modules');
+}
+
+function publishedServerEntry(root) {
+  let version = null;
+  try {
+    version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version ?? null;
+  } catch {
+    // Unpinned is still portable.
+  }
+  const spec = version ? `@islx/mcp@${version}` : '@islx/mcp';
+  // Native Windows clients cannot spawn npx (a .cmd shim) directly.
+  return platform() === 'win32'
+    ? { command: 'cmd', args: ['/c', 'npx', '-y', spec] }
+    : { command: 'npx', args: ['-y', spec] };
+}
 
 export const SUPPORTED_MCP_CLIENTS = Object.freeze([
   'claude-code',
@@ -129,18 +150,22 @@ export function generateMcpClientConfig(client = 'claude-code', { repoRoot } = {
   const normalizedClient = normalizeClient(client);
   const resolvedRepoRoot = repoRoot ? resolve(String(repoRoot)) : DEFAULT_REPO_ROOT;
   const serverEntryPath = resolve(resolvedRepoRoot, 'packages', 'mcp', 'server.mjs');
+  const installed = isPackageInstall(resolvedRepoRoot);
+  // Project-level configs belong in the user's project, not inside node_modules.
   const { defaultRelativePath, suggestedTargetPath, configFormat = 'json' } = resolveSuggestedTargetPath(
     normalizedClient,
-    resolvedRepoRoot,
+    installed ? process.cwd() : resolvedRepoRoot,
   );
 
-  const islxServerEntry = {
-    command: 'node',
-    args: [serverEntryPath],
-    env: {
-      ISLX_REPO_ROOT: resolvedRepoRoot,
-    },
-  };
+  const islxServerEntry = installed
+    ? publishedServerEntry(resolvedRepoRoot)
+    : {
+        command: 'node',
+        args: [serverEntryPath],
+        env: {
+          ISLX_REPO_ROOT: resolvedRepoRoot,
+        },
+      };
 
   const config = {
     mcpServers: {

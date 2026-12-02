@@ -24574,8 +24574,18 @@ class Parser {
     const name = this.expect('IDENT', undefined, 'Expected state variable name').value;
     this.expect('PUNCT', '=');
     const init = this.parseExpr();
+    // Optional verification link (consumed by packages/prover-smt/vcgen.mjs; dropped from IR):
+    //   state maxVersions = {} models VersionWatermark.maxVersion;   // map key -> entity field
+    //   state entries = {} models KvEntry;                            // map key -> entity record
+    let models = null;
+    if (this.match('IDENT', 'models')) {
+      const entity = this.expect('IDENT', undefined, "Expected entity name after 'models'").value;
+      let field = null;
+      if (this.match('PUNCT', '.')) field = this.expectIdentOrKeywordName();
+      models = { entity, field };
+    }
     this.expect('PUNCT', ';');
-    return { name, init };
+    return models ? { name, init, models } : { name, init };
   }
 
   parseFnDecl() {
@@ -24780,6 +24790,16 @@ class Parser {
   // 15. Primary: literals, ident, (expr), [arr], {obj}
 
   parseExpr() {
+    // Contract-only quantifier over the keys of a map: `forall k in m: <expr>`
+    if (this.is('IDENT', 'forall') && this.peek(1).type === 'IDENT' && this.peek(2).type === 'IDENT' && this.peek(2).value === 'in') {
+      this.next();
+      const variable = this.next().value;
+      this.next();
+      const map = this.parseTernary();
+      this.expect('PUNCT', ':', "Expected ':' after forall domain");
+      const body = this.parseExpr();
+      return { kind: 'ForallExpr', variable, map, body };
+    }
     return this.parseTernary();
   }
 
@@ -26490,26 +26510,61 @@ function createKernelInstance(
     return { ok: true };
   }
 
+  const RECORD_STYLE_PARAM_NAMES = new Set([
+    'params',
+    'req',
+    'request',
+    'input',
+    'cmd',
+    'command',
+    'event',
+    'payload',
+    'opts',
+    'options',
+  ]);
+
   function resolveExportedArgs(fn, params) {
     const count = fn.params.length;
     if (count === 0) return [];
+    if (Array.isArray(params)) {
+      return Array.from({ length: count }, (_, idx) =>
+        params[idx] !== undefined ? params[idx] : 0n
+      );
+    }
+    if (params === undefined) {
+      if (count === 1 && RECORD_STYLE_PARAM_NAMES.has(fn.params[0])) {
+        return [{}];
+      }
+      return Array.from({ length: count }, () => 0n);
+    }
     if (count === 1) {
       if (
         params !== null &&
         typeof params === 'object' &&
-        !Array.isArray(params) &&
-        !(params instanceof IslxBytes) &&
-        fn.params[0] !== 'params' &&
-        Object.prototype.hasOwnProperty.call(params, fn.params[0])
+        !(params instanceof IslxBytes)
       ) {
-        return [params[fn.params[0]]];
+        if (
+          fn.params[0] !== 'params' &&
+          Object.prototype.hasOwnProperty.call(params, fn.params[0])
+        ) {
+          return [params[fn.params[0]]];
+        }
+        if (
+          Object.keys(params).length === 0 &&
+          !RECORD_STYLE_PARAM_NAMES.has(fn.params[0])
+        ) {
+          return [0n];
+        }
       }
-      return [params === undefined ? {} : params];
-    }
-    if (Array.isArray(params)) {
-      return params.slice(0, count);
+      return [params];
     }
     if (params !== null && typeof params === 'object') {
+      const hasAnyNamedKey = fn.params.some((p) =>
+        Object.prototype.hasOwnProperty.call(params, p)
+      );
+      if (!hasAnyNamedKey && Object.keys(params).length === 0) {
+        return Array.from({ length: count }, () => 0n);
+      }
       return fn.params.map((p) =>
         Object.prototype.hasOwnProperty.call(params, p) ? params[p] : null
       );
@@ -28472,29 +28527,93 @@ function parseFallbackDomain(sourceText, extractedEffectsByBehavior) {
     return null;
   };
 
+  const parseBracketAnnotations = (rawBracket = '') => {
+    const trimmed = String(rawBracket || '').trim();
+    if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return {};
+    const inner = trimmed.slice(1, -1).trim();
+    if (!inner) return {};
+    const out = {};
+    const segments = inner.match(/(?:[^,"]+|"[^"]*")+/g) || [];
+    for (const part of segments.map((s) => s.trim()).filter(Boolean)) {
+      const kv = part.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+)$/);
+      if (kv) {
+        const key = kv[1];
+        const rawVal = kv[2].trim();
+        if (rawVal === 'true') out[key] = true;
+        else if (rawVal === 'false') out[key] = false;
+        else if (rawVal.startsWith('"') && rawVal.endsWith('"')) out[key] = rawVal.slice(1, -1);
+        else out[key] = rawVal;
+      } else if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(part)) {
+        out[part] = true;
+      }
+    }
+    return out;
+  };
+
+  const collectFallbackMetrics = (node, metrics) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.kind === 'OldExpr') {
+      metrics.oldRefs.push(formatExpr(node));
+      collectFallbackMetrics(node.expression, metrics);
+      return;
+    }
+    if (node.kind === 'QuantifierExpr') {
+      collectFallbackMetrics(node.collection, metrics);
+      collectFallbackMetrics(node.predicate, metrics);
+      const varName = typeof node.variable === 'string' ? node.variable : node.variable?.name ?? '_';
+      metrics.quantifiers.push({
+        quantifier: node.quantifier,
+        variable: varName,
+        collection: formatExpr(node.collection),
+        expression: formatExpr(node),
+      });
+      return;
+    }
+    for (const v of Object.values(node)) {
+      if (Array.isArray(v)) v.forEach((el) => collectFallbackMetrics(el, metrics));
+      else if (v && typeof v === 'object') collectFallbackMetrics(v, metrics);
+    }
+  };
+
   const exprMetrics = { expressionCount: 0, quantifiers: [], oldRefs: [] };
   const wrapLine = (line) => {
-    const ast = parseExpressionFallback(line);
+    const cleaned = String(line || '').trim().replace(/^-\s+(?=\()/, '');
+    const ast = parseExpressionFallback(cleaned);
     exprMetrics.expressionCount++;
+    collectFallbackMetrics(ast, exprMetrics);
     const quantifiers = [];
     const oldRefs = [];
     collectExprTags(ast, quantifiers, oldRefs);
-    if (quantifiers.length) {
-      exprMetrics.quantifiers.push({ quantifier: quantifiers[0], expression: formatExpr(ast) });
-    }
-    if (oldRefs.length) exprMetrics.oldRefs.push(...oldRefs);
     return { expression: formatExpr(ast), ast, quantifiers, oldRefs };
   };
 
-  const entities = extractBlocks('entity').map(({ name, body }) => {
+  const entities = extractBlocks('entity').map(({ name, annRaw, body }) => {
     const invText = extractSubBlock(body, 'invariants');
     const permText = extractSubBlock(body, 'permissions');
     const lifeText = extractSubBlock(body, 'lifecycle');
     const fields = [];
+    let braceDepth = 0;
     for (const rawLine of body.split('\n')) {
-      const fm = rawLine.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_<>?]*)/);
-      if (fm && !['read', 'write', 'delete'].includes(fm[1])) {
-        fields.push({ name: fm[1], type: fm[2], optional: fm[2].endsWith('?'), annotations: {} });
+      const trimmed = rawLine.trim();
+      if (braceDepth === 0) {
+        const fm = trimmed.match(
+          /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_<>?]*)(\s*\[[^\]]*\])?/
+        );
+        if (fm && !['read', 'write', 'delete'].includes(fm[1])) {
+          const rawType = fm[2];
+          const optional = rawType.endsWith('?');
+          const cleanType = optional ? rawType.slice(0, -1) : rawType;
+          fields.push({
+            name: fm[1],
+            type: cleanType,
+            optional,
+            annotations: parseBracketAnnotations(fm[3] || ''),
+          });
+        }
+      }
+      for (const ch of rawLine) {
+        if (ch === '{') braceDepth++;
+        else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
       }
     }
     const invariants = invText
@@ -28513,25 +28632,71 @@ function parseFallbackDomain(sourceText, extractedEffectsByBehavior) {
       const transitions = [];
       const adjacency = {};
       for (const l of lifeText.split('\n')) {
-        const tm = l.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*->\s*([A-Za-z_][A-Za-z0-9_]*)/);
+        const tm = l.trim().match(/^(forbid\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*->\s*([A-Za-z_][A-Za-z0-9_]*)/);
         if (tm) {
-          transitions.push({ from: tm[1], to: tm[2], forbidden: false });
-          if (!adjacency[tm[1]]) adjacency[tm[1]] = [];
-          if (!adjacency[tm[1]].includes(tm[2])) adjacency[tm[1]].push(tm[2]);
-          if (!adjacency[tm[2]]) adjacency[tm[2]] = [];
+          const forbidden = Boolean(tm[1]);
+          const from = tm[2];
+          const to = tm[3];
+          transitions.push({ from, to, forbidden });
+          if (!forbidden) {
+            if (!adjacency[from]) adjacency[from] = [];
+            if (!adjacency[from].includes(to)) adjacency[from].push(to);
+            if (!adjacency[to]) adjacency[to] = [];
+          }
         }
       }
       lifecycle = { transitions, adjacency };
     }
-    return { name, annotations: {}, fields, invariants, permissions, lifecycle };
+    return { name, annotations: parseBracketAnnotations(annRaw), fields, invariants, permissions, lifecycle };
   });
 
   const behaviors = extractBlocks('behavior').map(({ name, annRaw, body }) => {
+    const parsedAnn = parseBracketAnnotations(annRaw);
     const effMatch = annRaw.match(/effects\s*:\s*"([^"]+)"/);
     const annEffects = effMatch ? effMatch[1].split(/[\s,;]+/).filter(Boolean) : [];
     const blockEffects = extractedEffectsByBehavior.get(name) || [];
     const effects = [...new Set([...annEffects, ...blockEffects])];
     const descMatch = body.match(/description\s*:\s*"([^"]+)"/);
+
+    const actorsText = extractSubBlock(body, 'actors');
+    const actors = [];
+    if (actorsText) {
+      const actorRe = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\{([^}]*)\}/g;
+      let am;
+      while ((am = actorRe.exec(actorsText)) !== null) {
+        const constraints = [];
+        for (const al of am[2].split('\n')) {
+          const cm = al.trim().match(/^must\s*:\s*(.+)$/);
+          if (cm) constraints.push(cm[1].trim());
+        }
+        actors.push({ name: am[1], constraints });
+      }
+    }
+
+    const inputText = extractSubBlock(body, 'input');
+    const inputs = [];
+    if (inputText) {
+      for (const il of inputText.split('\n')) {
+        const im = il.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_<>?]*)/);
+        if (im) {
+          const rawType = im[2];
+          const optional = rawType.endsWith('?');
+          inputs.push({
+            name: im[1],
+            type: optional ? rawType.slice(0, -1) : rawType,
+            optional,
+          });
+        }
+      }
+    }
+
+    const outputText = extractSubBlock(body, 'output');
+    const outputs = { success: null, errors: [] };
+    if (outputText) {
+      const sm = outputText.match(/\bsuccess\s*:\s*([A-Za-z_][A-Za-z0-9_<>?]*)/);
+      if (sm) outputs.success = sm[1];
+    }
+
     const preText = extractSubBlock(body, 'preconditions');
     const postText = extractSubBlock(body, 'postconditions');
     const invText = extractSubBlock(body, 'invariants');
@@ -28540,9 +28705,32 @@ function parseFallbackDomain(sourceText, extractedEffectsByBehavior) {
       : [];
     const postconditions = [];
     if (postText) {
-      const inner = postText.replace(/success\s+implies\s*\{/, '').replace(/\}\s*$/, '');
-      for (const l of inner.split('\n').map((s) => s.trim()).filter(Boolean)) {
-        postconditions.push({ condition: 'success', ...wrapLine(l) });
+      const blockRe = /\b([A-Za-z_][A-Za-z0-9_]*)\s+implies\s*\{/g;
+      let bm;
+      let matchedBlocks = 0;
+      while ((bm = blockRe.exec(postText)) !== null) {
+        matchedBlocks++;
+        const condName = bm[1];
+        let d = 0;
+        const bStart = bm.index + bm[0].length - 1;
+        for (let idx = bStart; idx < postText.length; idx++) {
+          if (postText[idx] === '{') d++;
+          else if (postText[idx] === '}') {
+            d--;
+            if (d === 0) {
+              const inner = postText.slice(bStart + 1, idx);
+              for (const l of inner.split('\n').map((s) => s.trim()).filter(Boolean)) {
+                postconditions.push({ condition: condName, ...wrapLine(l) });
+              }
+              break;
+            }
+          }
+        }
+      }
+      if (matchedBlocks === 0) {
+        for (const l of postText.split('\n').map((s) => s.trim()).filter(Boolean)) {
+          postconditions.push({ condition: 'success', ...wrapLine(l) });
+        }
       }
     }
     const invariants = invText
@@ -28551,11 +28739,11 @@ function parseFallbackDomain(sourceText, extractedEffectsByBehavior) {
     return {
       name,
       description: descMatch ? descMatch[1] : null,
-      annotations: effMatch ? { effects: effMatch[1] } : {},
+      annotations: Object.keys(parsedAnn).length ? parsedAnn : effMatch ? { effects: effMatch[1] } : {},
       effects,
-      actors: [],
-      inputs: [],
-      outputs: { success: null, errors: [] },
+      actors,
+      inputs,
+      outputs,
       preconditions,
       postconditions,
       invariants,
@@ -29304,10 +29492,378 @@ const formatCanonicalGraphToXyq = formatCanonicalGraphToIslx;
   return __exports;
 })();
 
+const __mod_core_trust_root_mjs = (() => {
+const Buffer = __nodeShims["buffer"].Buffer;
+// @ts-check
+const { createHash, createPublicKey } = __nodeShims["node:crypto"];
+/**
+ * Compute the deterministic SHA-256 fingerprint over DER SubjectPublicKeyInfo (SPKI) bytes.
+ * This establishes an immutable cryptographic trust anchor independent of PEM whitespace or headers.
+ *
+ * @param {string | Buffer | import('node:crypto').KeyObject} pemOrKey
+ * @returns {string} 64-character lowercase hex string
+ */
+function computePublicKeyFingerprint(pemOrKey) {
+  if (!pemOrKey) {
+    throw new TypeError('computePublicKeyFingerprint requires a public key (PEM string, Buffer, or KeyObject)');
+  }
+  try {
+    const keyObj =
+      typeof pemOrKey === 'string' || Buffer.isBuffer(pemOrKey)
+        ? createPublicKey(pemOrKey)
+        : pemOrKey;
+    const der = keyObj.export({ type: 'spki', format: 'der' });
+    return createHash('sha256').update(der).digest('hex');
+  } catch (err) {
+    const e = /** @type {any} */ (err);
+    throw new Error(`Failed to compute public key fingerprint: ${e?.message || e}`);
+  }
+}
+
+/**
+ * Verify an Ed25519 public key against an authored trust root anchor set.
+ * Matches by exact DER SPKI fingerprint or by public key PEM equivalence.
+ *
+ * @param {string | Buffer | import('node:crypto').KeyObject} publicKeyPem
+ * @param {{ trustedPublicKeys?: Array<string | Buffer | import('node:crypto').KeyObject>, trustedFingerprints?: string[] }} [options]
+ * @returns {{ trusted: boolean, fingerprint: string | null, matchedBy: 'publicKey' | 'fingerprint' | null, reason: string | null }}
+ */
+function verifyAgainstTrustRoot(
+  publicKeyPem,
+  { trustedPublicKeys = [], trustedFingerprints = [] } = {},
+) {
+  if (!publicKeyPem) {
+    return {
+      trusted: false,
+      fingerprint: null,
+      matchedBy: null,
+      reason: 'Missing public key for trust-root verification',
+    };
+  }
+
+  let fingerprint;
+  let normPem;
+  try {
+    const keyObj =
+      typeof publicKeyPem === 'string' || Buffer.isBuffer(publicKeyPem)
+        ? createPublicKey(publicKeyPem)
+        : publicKeyPem;
+    const der = keyObj.export({ type: 'spki', format: 'der' });
+    fingerprint = createHash('sha256').update(der).digest('hex');
+    normPem = keyObj.export({ type: 'spki', format: 'pem' }).toString('utf8').trim();
+  } catch (err) {
+    const e = /** @type {any} */ (err);
+    return {
+      trusted: false,
+      fingerprint: null,
+      matchedBy: null,
+      reason: `Invalid public key format: ${e?.message || e}`,
+    };
+  }
+
+  // 1. Check explicit trusted fingerprints (lowercase hex)
+  if (Array.isArray(trustedFingerprints) && trustedFingerprints.length > 0) {
+    const targetFp = fingerprint.toLowerCase();
+    for (const fp of trustedFingerprints) {
+      if (typeof fp === 'string' && fp.trim().toLowerCase() === targetFp) {
+        return {
+          trusted: true,
+          fingerprint,
+          matchedBy: 'fingerprint',
+          reason: null,
+        };
+      }
+    }
+  }
+
+  // 2. Check explicit trusted public keys
+  if (Array.isArray(trustedPublicKeys) && trustedPublicKeys.length > 0) {
+    for (const trustedKey of trustedPublicKeys) {
+      if (!trustedKey) continue;
+      try {
+        const tKeyObj =
+          typeof trustedKey === 'string' || Buffer.isBuffer(trustedKey)
+            ? createPublicKey(trustedKey)
+            : trustedKey;
+        const tDer = tKeyObj.export({ type: 'spki', format: 'der' });
+        const tFp = createHash('sha256').update(tDer).digest('hex');
+        if (tFp === fingerprint) {
+          return {
+            trusted: true,
+            fingerprint,
+            matchedBy: 'publicKey',
+            reason: null,
+          };
+        }
+      } catch {
+        if (typeof trustedKey === 'string' && trustedKey.trim() === normPem) {
+          return {
+            trusted: true,
+            fingerprint,
+            matchedBy: 'publicKey',
+            reason: null,
+          };
+        }
+      }
+    }
+  }
+
+  return {
+    trusted: false,
+    fingerprint,
+    matchedBy: null,
+    reason: `Public key fingerprint "${fingerprint}" is not recognized by trust root`,
+  };
+}
+
+/**
+ * Evaluates the production release gate for an ISLX canonical graph against explicit trust-root anchors.
+ *
+ * Implements strict defense against CWE-347 (Improper Verification of Cryptographic Signature):
+ * - Rejects self-signed unpinned approvals with UNTRUSTED_SIGNER_KEY (verdict: 'NO_SHIP', hasProductionAuth: false).
+ * - Distinguishes mathematical signature validity from pinned trust-root authority.
+ * - Rejects v1 approval downgrade (islx.decision.approval.v1 / xyqos.decision.approval.v1).
+ * - Enforces intentHash binding on all approvals.
+ * - Verifies Challenger loophole audit, Worlds behavioral equivalence, and Dual-SMT proofs when provided.
+ *
+ * @param {object} [params]
+ * @param {Record<string, any> | null} [params.canonicalGraph] Compiled ISLX canonical graph
+ * @param {Record<string, any> | null} [params.graph] Alias for canonicalGraph
+ * @param {Record<string, any> | null} [params.challengerReport] Loophole audit report from runChallenger
+ * @param {Record<string, any> | null} [params.worldsReport] Behavioral simulation report from runWorldSuite
+ * @param {Record<string, any> | null} [params.suiteReport] Alias for worldsReport
+ * @param {Record<string, any> | null} [params.smtReport] Mathematical proof report from proveIslxGraphSmt
+ * @param {Record<string, any> | string | null} [params.trustRoot] Pinned trust root ({ trustedPublicKeys, trustedFingerprints, publicKey, secret })
+ * @returns {{
+ *   verdict: 'SHIP' | 'NO_SHIP',
+ *   status: string,
+ *   badge: string,
+ *   hasProductionAuth: boolean,
+ *   allDecisionsPinned: boolean,
+ *   signatureCount: number,
+ *   untrustedKeys: string[],
+ *   reasons: string[],
+ *   graphHash: string | null
+ * }}
+ */
+function evaluateProductionReleaseGate({
+  canonicalGraph = null,
+  graph = null,
+  challengerReport = null,
+  worldsReport = null,
+  suiteReport = null,
+  smtReport = null,
+  trustRoot = null,
+} = {}) {
+  const targetGraph = canonicalGraph || graph;
+  const reasons = [];
+  const untrustedKeys = [];
+  let signatureCount = 0;
+  let allDecisionsPinned = false;
+
+  if (!targetGraph || typeof targetGraph !== 'object') {
+    return {
+      verdict: 'NO_SHIP',
+      status: 'NO_SHIP',
+      badge: 'DEVELOPMENT ONLY / NO_SHIP',
+      hasProductionAuth: false,
+      allDecisionsPinned: false,
+      signatureCount: 0,
+      untrustedKeys: [],
+      reasons: ['Missing canonical normative graph'],
+      graphHash: null,
+    };
+  }
+
+  const graphHash =
+    targetGraph.graphHash ||
+    targetGraph.hash ||
+    targetGraph.canonicalGraph?.graphHash ||
+    'missing-hash';
+
+  // 1. Check unresolved hazards
+  const unresolved =
+    targetGraph.normative?.decisions?.unresolved ||
+    targetGraph.normative?.unresolvedHazards ||
+    targetGraph.unresolvedHazards ||
+    [];
+
+  if (Array.isArray(unresolved) && unresolved.length > 0) {
+    const list = unresolved.map((h) => (typeof h === 'string' ? h : h?.id || String(h))).join(', ');
+    reasons.push(`Unresolved normative hazards block release: ${list}`);
+  }
+
+  if (
+    targetGraph.allDecisionsResolved === false ||
+    targetGraph.normative?.decisions?.allResolved === false
+  ) {
+    reasons.push('Not all normative decisions are resolved');
+  }
+
+  // 2. Normalize trust root specification
+  /** @type {{ publicKey?: string | null, secret?: string | null, trustedPublicKeys: any[], trustedFingerprints: string[] } | null} */
+  const normTrustRoot =
+    typeof trustRoot === 'string'
+      ? { publicKey: null, secret: null, trustedPublicKeys: [trustRoot], trustedFingerprints: [] }
+      : trustRoot && typeof trustRoot === 'object'
+        ? {
+            publicKey: trustRoot.publicKey || null,
+            secret: trustRoot.secret || null,
+            trustedPublicKeys: Array.isArray(trustRoot.trustedPublicKeys)
+              ? [...trustRoot.trustedPublicKeys]
+              : trustRoot.publicKey
+                ? [trustRoot.publicKey]
+                : [],
+            trustedFingerprints: Array.isArray(trustRoot.trustedFingerprints)
+              ? [...trustRoot.trustedFingerprints]
+              : [],
+          }
+        : null;
+
+  if (!normTrustRoot) {
+    reasons.push(
+      'UNTRUSTED_SIGNER_KEY: Missing explicit cryptographic trust root (trustedPublicKeys / trustedFingerprints)',
+    );
+  }
+
+  // 3. Verify all decision approvals against the pinned trust root
+  const rawApprovals =
+    targetGraph.normative?.decisionApprovals?.approvals ||
+    targetGraph.normative?.decisionApprovals ||
+    targetGraph.decisionApprovals?.approvals ||
+    {};
+
+  const resolvedDecisions =
+    targetGraph.normative?.decisions?.resolved ||
+    targetGraph.normative?.resolvedDecisions ||
+    [];
+
+  const resolvedEntries = Array.isArray(resolvedDecisions)
+    ? resolvedDecisions
+    : Object.entries(resolvedDecisions).map(([id, value]) => ({ id, value }));
+
+  if (resolvedEntries.length === 0) {
+    // If no hazards exist in the domain, graph is trivially resolved
+    if (unresolved.length === 0) {
+      allDecisionsPinned = true;
+    }
+  } else {
+    let pinnedCount = 0;
+
+    for (const d of resolvedEntries) {
+      const decisionId = d.id;
+      const decisionValue = d.value;
+      const approval = rawApprovals[decisionId];
+
+      if (!approval || typeof approval !== 'object' || !approval.signature) {
+        reasons.push(`Missing cryptographic owner approval for decision "${decisionId}"`);
+        continue;
+      }
+
+      if (!normTrustRoot) {
+        continue;
+      }
+
+      const check = __mod_core_decisions_mjs.verifyDecisionApproval(
+        approval,
+        /** @type {any} */ ({
+          secret: normTrustRoot.secret ?? null,
+          publicKey: normTrustRoot.publicKey ?? null,
+          trustedPublicKeys: normTrustRoot.trustedPublicKeys,
+          trustedFingerprints: normTrustRoot.trustedFingerprints,
+          requirePinnedTrustRoot: true,
+          expectedDecisionId: decisionId,
+          expectedValue: decisionValue,
+          expectedDomain: targetGraph.semantic?.domain || targetGraph.normative?.domain,
+          expectedVersion: targetGraph.semantic?.version || targetGraph.normative?.version,
+          expectedIntentHash: targetGraph.normative?.intentHash,
+          expectedRevision: targetGraph.revision ?? 1,
+          requireIntentHash: true,
+        }),
+      );
+
+      signatureCount += 1;
+
+      if (!check.verified || !check.isPinned) {
+        const errCode = check.code || 'UNTRUSTED_SIGNER_KEY';
+        const fp = check.fingerprint || approval.publicKey || 'unknown-key';
+        untrustedKeys.push(fp);
+        reasons.push(
+          `UNTRUSTED_SIGNER_KEY: Decision "${decisionId}" approval failed trust-root validation: ${check.reason} (${errCode})`,
+        );
+      } else {
+        pinnedCount += 1;
+      }
+    }
+
+    if (pinnedCount === resolvedEntries.length && resolvedEntries.length > 0) {
+      allDecisionsPinned = true;
+    }
+  }
+
+  // 4. Check Challenger Report (if provided)
+  if (challengerReport) {
+    const loopholeCount = Array.isArray(challengerReport.loopholesFound)
+      ? challengerReport.loopholesFound.length
+      : typeof challengerReport.loopholesFound === 'number'
+        ? challengerReport.loopholesFound
+        : 0;
+    if (!challengerReport.passed || loopholeCount > 0) {
+      reasons.push(`Challenger audit failed (${loopholeCount} loophole(s) detected)`);
+    }
+  }
+
+  // 5. Check Worlds Simulation Suite Report (if provided)
+  const worlds = worldsReport || suiteReport;
+  if (worlds) {
+    if (worlds.passedAll === false) {
+      reasons.push('Worlds simulation suite reported failures');
+    }
+    if (worlds.observationalEquivalencePassed === false) {
+      reasons.push('Observational equivalence failed across realizations');
+    }
+    if (worlds.replayDeterminismPassed === false) {
+      reasons.push('Witness replay determinism check failed');
+    }
+  }
+
+  // 6. Check Dual-SMT Proof Report (if provided)
+  if (smtReport) {
+    if (smtReport.tier !== 'PROVEN_DUAL_SMT' && smtReport.ok !== true) {
+      reasons.push(
+        `Dual-SMT verification failed: tier is ${smtReport.tier || 'UNPROVEN'} (PROVEN_DUAL_SMT required)`,
+      );
+    }
+  }
+
+  const hasProductionAuth = Boolean(normTrustRoot && allDecisionsPinned && untrustedKeys.length === 0);
+  const verdict = reasons.length === 0 && hasProductionAuth ? 'SHIP' : 'NO_SHIP';
+
+  return {
+    verdict,
+    status: verdict,
+    badge: verdict === 'SHIP' ? 'SHIP' : 'DEVELOPMENT ONLY / NO_SHIP',
+    hasProductionAuth,
+    allDecisionsPinned,
+    signatureCount,
+    untrustedKeys,
+    reasons,
+    graphHash,
+  };
+}
+
+  const __exports = {};
+  __exports["computePublicKeyFingerprint"] = computePublicKeyFingerprint;
+  __exports["verifyAgainstTrustRoot"] = verifyAgainstTrustRoot;
+  __exports["evaluateProductionReleaseGate"] = evaluateProductionReleaseGate;
+  return __exports;
+})();
+
 const __mod_core_decisions_mjs = (() => {
 const Buffer = __nodeShims["buffer"].Buffer;
 const { createHmac, createPrivateKey, createPublicKey, generateKeyPairSync, sign: cryptoSign, timingSafeEqual, verify: cryptoVerify } = __nodeShims["node:crypto"];
 const { canonicalJson, sha256 } = __mod_core_isl_bridge_mjs;
+const { computePublicKeyFingerprint, verifyAgainstTrustRoot } = __mod_core_trust_root_mjs;
 const IMMUTABLE_SAFETY_AXIOMS = Object.freeze([
   Object.freeze({
     id: 'owner-authority',
@@ -30190,11 +30746,21 @@ function signDecisionApproval({
   throw new Error(`Unsupported approval scheme: ${scheme}`);
 }
 
+/**
+ * Verify signed decision approvals against optional trust-root anchors.
+ *
+ * @param {any} approval
+ * @param {any} [options]
+ */
 function verifyDecisionApproval(
   approval,
   {
     secret = null,
     publicKey = null,
+    trustedPublicKeys = null,
+    trustedFingerprints = null,
+    trustRoot = null,
+    requirePinnedTrustRoot = false,
     expectedDecisionId = null,
     expectedHazardId = null,
     expectedValue = null,
@@ -30207,7 +30773,15 @@ function verifyDecisionApproval(
   } = {},
 ) {
   if (!approval || typeof approval !== 'object' || !approval.signature || !approval.approver) {
-    return { verified: false, code: 'INVALID_DECISION_APPROVAL', reason: 'Missing approval signature or approver' };
+    return {
+      verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'invalid-signature',
+      code: 'INVALID_DECISION_APPROVAL',
+      reason: 'Missing approval signature or approver',
+    };
   }
 
   const approvalHazardId = approval.hazardId ?? approval.decisionId;
@@ -30219,6 +30793,10 @@ function verifyDecisionApproval(
   if (targetHazardId && approvalHazardId !== targetHazardId) {
     return {
       verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'signature-replay-rejected',
       code: 'SIGNATURE_REPLAY_DETECTED',
       reason: `Signature replay detected: approval bound to hazard "${approvalHazardId}", not "${targetHazardId}"`,
     };
@@ -30226,6 +30804,10 @@ function verifyDecisionApproval(
   if (targetChoice && approvalChoice !== targetChoice) {
     return {
       verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'signature-replay-rejected',
       code: 'SIGNATURE_REPLAY_DETECTED',
       reason: `Signature replay detected: approval bound to choice "${approvalChoice}", not "${targetChoice}"`,
     };
@@ -30233,6 +30815,10 @@ function verifyDecisionApproval(
   if (expectedDomain && approval.domain !== expectedDomain) {
     return {
       verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'signature-replay-rejected',
       code: 'SIGNATURE_REPLAY_DETECTED',
       reason: `Signature replay detected: approval bound to domain "${approval.domain}", not "${expectedDomain}"`,
     };
@@ -30240,6 +30826,10 @@ function verifyDecisionApproval(
   if (expectedVersion && (approval.version ?? '1.0.0') !== expectedVersion) {
     return {
       verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'signature-replay-rejected',
       code: 'SIGNATURE_REPLAY_DETECTED',
       reason: `Signature replay detected: approval bound to version "${approval.version ?? '1.0.0'}", not "${expectedVersion}"`,
     };
@@ -30247,23 +30837,63 @@ function verifyDecisionApproval(
   if (expectedRevision !== null && expectedRevision !== undefined && (approval.revision ?? 1) !== expectedRevision) {
     return {
       verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'signature-replay-rejected',
       code: 'SIGNATURE_REPLAY_DETECTED',
       reason: `Signature replay detected: approval bound to revision ${approval.revision ?? 1}, cannot replay onto revision ${expectedRevision}`,
     };
   }
+
+  // CWE-347: Strict intentHash binding check
+  const mustRequireIntent = Boolean(requireIntentHash || requirePinnedTrustRoot);
   if (expectedIntentHash) {
     if (approval.intentHash !== null && approval.intentHash !== undefined && approval.intentHash !== expectedIntentHash) {
       return {
         verified: false,
+        signatureValid: false,
+        isPinned: false,
+        hasProductionAuth: false,
+        status: 'signature-replay-rejected',
         code: 'SIGNATURE_REPLAY_DETECTED',
         reason: `Signature replay detected: approval bound to intentHash "${approval.intentHash}", not "${expectedIntentHash}"`,
       };
     }
-    if (requireIntentHash && !approval.intentHash) {
+    if (mustRequireIntent && !approval.intentHash) {
       return {
         verified: false,
+        signatureValid: false,
+        isPinned: false,
+        hasProductionAuth: false,
+        status: 'signature-replay-rejected',
         code: 'SIGNATURE_REPLAY_DETECTED',
         reason: 'Signature replay defense requires approval to bind intentHash',
+      };
+    }
+  } else if (mustRequireIntent && !approval.intentHash) {
+    return {
+      verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'signature-replay-rejected',
+      code: 'SIGNATURE_REPLAY_DETECTED',
+      reason: 'Signature replay defense requires approval to bind intentHash under pinned trust root',
+    };
+  }
+
+  // Reject v1 approval downgrade when requirePinnedTrustRoot is true
+  if (requirePinnedTrustRoot) {
+    if (approval.kind === 'xyqos.decision.approval.v1' || approval.kind === 'islx.decision.approval.v1') {
+      return {
+        verified: false,
+        signatureValid: false,
+        isPinned: false,
+        hasProductionAuth: false,
+        status: 'downgrade-rejected',
+        code: 'APPROVAL_DOWNGRADE_REJECTED',
+        reason: `v1 approval downgrade (${approval.kind}) rejected under requirePinnedTrustRoot`,
       };
     }
   }
@@ -30295,6 +30925,10 @@ function verifyDecisionApproval(
   if (approval.signedPayloadHash && approval.signedPayloadHash !== expectedHash) {
     return {
       verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'signature-replay-rejected',
       code: 'SIGNATURE_REPLAY_DETECTED',
       reason: 'Signature replay/tamper detected: approval payload hash mismatch',
     };
@@ -30302,34 +30936,203 @@ function verifyDecisionApproval(
 
   try {
     if (approval.scheme === 'ed25519') {
-      const pubPem = publicKey || approval.publicKey;
-      if (!pubPem) return { verified: false, code: 'INVALID_DECISION_APPROVAL', reason: 'Missing Ed25519 publicKey for verification' };
+      const trustKeys = [
+        ...(Array.isArray(trustedPublicKeys) ? trustedPublicKeys : []),
+        ...(Array.isArray(trustRoot?.trustedPublicKeys) ? trustRoot.trustedPublicKeys : []),
+      ];
+      const trustFps = [
+        ...(Array.isArray(trustedFingerprints) ? trustedFingerprints : []),
+        ...(Array.isArray(trustRoot?.trustedFingerprints) ? trustRoot.trustedFingerprints : []),
+      ];
+      const explicitPinnedKey = publicKey || trustRoot?.publicKey || null;
+      if (explicitPinnedKey) {
+        trustKeys.push(explicitPinnedKey);
+      }
+
+      let pubPem;
+      let isPinned = false;
+
+      if (explicitPinnedKey) {
+        if (approval.publicKey) {
+          const appFp = computePublicKeyFingerprint(approval.publicKey);
+          const pinFp = computePublicKeyFingerprint(explicitPinnedKey);
+          if (appFp !== pinFp) {
+            return {
+              verified: false,
+              signatureValid: false,
+              isPinned: false,
+              hasProductionAuth: false,
+              status: 'untrusted-signer-key',
+              code: 'UNTRUSTED_SIGNER_KEY',
+              reason: `Approval signer key (${appFp}) does not match pinned key (${pinFp})`,
+            };
+          }
+        }
+        pubPem = explicitPinnedKey;
+        isPinned = true;
+      } else if (trustKeys.length > 0 || trustFps.length > 0) {
+        if (!approval.publicKey) {
+          return {
+            verified: false,
+            signatureValid: false,
+            isPinned: false,
+            hasProductionAuth: false,
+            status: 'invalid-signature',
+            code: 'INVALID_DECISION_APPROVAL',
+            reason: 'Missing Ed25519 publicKey for trust-root verification',
+          };
+        }
+        const trustCheck = verifyAgainstTrustRoot(approval.publicKey, {
+          trustedPublicKeys: trustKeys,
+          trustedFingerprints: trustFps,
+        });
+        if (!trustCheck.trusted) {
+          if (requirePinnedTrustRoot) {
+            return {
+              verified: false,
+              signatureValid: false,
+              isPinned: false,
+              hasProductionAuth: false,
+              status: 'untrusted-signer-key',
+              code: 'UNTRUSTED_SIGNER_KEY',
+              reason: trustCheck.reason || 'Approval signer key is not in trusted trust-root anchors',
+              fingerprint: trustCheck.fingerprint,
+            };
+          }
+          pubPem = approval.publicKey;
+          isPinned = false;
+        } else {
+          pubPem = approval.publicKey;
+          isPinned = true;
+        }
+      } else {
+        if (requirePinnedTrustRoot) {
+          return {
+            verified: false,
+            signatureValid: false,
+            isPinned: false,
+            hasProductionAuth: false,
+            status: 'untrusted-signer-key',
+            code: 'UNTRUSTED_SIGNER_KEY',
+            reason: 'requirePinnedTrustRoot is true but no trusted public keys or fingerprints provided',
+          };
+        }
+        if (!approval.publicKey) {
+          return {
+            verified: false,
+            signatureValid: false,
+            isPinned: false,
+            hasProductionAuth: false,
+            status: 'invalid-signature',
+            code: 'INVALID_DECISION_APPROVAL',
+            reason: 'Missing Ed25519 publicKey for verification',
+          };
+        }
+        pubPem = approval.publicKey;
+        isPinned = false;
+      }
+
       const ok = cryptoVerify(
         null,
         Buffer.from(payload, 'utf8'),
         createPublicKey(pubPem),
         Buffer.from(approval.signature, 'base64'),
       );
-      return ok
-        ? { verified: true, code: null, reason: null }
-        : { verified: false, code: 'SIGNATURE_REPLAY_DETECTED', reason: 'Invalid Ed25519 signature for decision approval tuple' };
+      if (!ok) {
+        return {
+          verified: false,
+          signatureValid: false,
+          isPinned,
+          hasProductionAuth: false,
+          status: 'signature-replay-rejected',
+          code: 'SIGNATURE_REPLAY_DETECTED',
+          reason: 'Invalid Ed25519 signature for decision approval tuple',
+        };
+      }
+
+      const fingerprint = computePublicKeyFingerprint(pubPem);
+      if (isPinned) {
+        return {
+          verified: true,
+          signatureValid: true,
+          isPinned: true,
+          hasProductionAuth: true,
+          status: 'pinned-owner-signed',
+          code: null,
+          reason: null,
+          fingerprint,
+        };
+      } else {
+        return {
+          verified: true,
+          signatureValid: true,
+          isPinned: false,
+          hasProductionAuth: false,
+          status: 'self-signed-unpinned',
+          code: null,
+          reason: 'Valid cryptographic signature but signer key is self-signed/unpinned (hasProductionAuth=false)',
+          fingerprint,
+        };
+      }
     }
 
     if (approval.scheme === 'hmac-sha256') {
-      const key = secret || approval.secret;
-      if (!key) return { verified: false, code: 'INVALID_DECISION_APPROVAL', reason: 'Missing HMAC secret for verification' };
+      const key = secret;
+      if (!key) {
+        return {
+          verified: false,
+          signatureValid: false,
+          isPinned: false,
+          hasProductionAuth: false,
+          status: 'invalid-signature',
+          code: 'MISSING_VERIFIER_HMAC_SECRET',
+          reason: 'Missing HMAC secret for verification (never read secret from untrusted approval object)',
+        };
+      }
       const computed = createHmac('sha256', key).update(payload).digest('hex');
       const a = Buffer.from(computed, 'hex');
       const b = Buffer.from(String(approval.signature), 'hex');
       if (a.length !== b.length || !timingSafeEqual(a, b)) {
-        return { verified: false, code: 'SIGNATURE_REPLAY_DETECTED', reason: 'Invalid HMAC-SHA256 signature for decision approval tuple' };
+        return {
+          verified: false,
+          signatureValid: false,
+          isPinned: false,
+          hasProductionAuth: false,
+          status: 'signature-replay-rejected',
+          code: 'SIGNATURE_REPLAY_DETECTED',
+          reason: 'Invalid HMAC-SHA256 signature for decision approval tuple',
+        };
       }
-      return { verified: true, code: null, reason: null };
+      return {
+        verified: true,
+        signatureValid: true,
+        isPinned: true,
+        hasProductionAuth: true,
+        status: 'pinned-owner-signed',
+        code: null,
+        reason: null,
+      };
     }
 
-    return { verified: false, code: 'INVALID_DECISION_APPROVAL', reason: `Unsupported approval scheme: ${approval.scheme}` };
+    return {
+      verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'invalid-signature',
+      code: 'INVALID_DECISION_APPROVAL',
+      reason: `Unsupported approval scheme: ${approval.scheme}`,
+    };
   } catch (err) {
-    return { verified: false, code: 'INVALID_DECISION_APPROVAL', reason: err?.message || 'Signature verification failed' };
+    return {
+      verified: false,
+      signatureValid: false,
+      isPinned: false,
+      hasProductionAuth: false,
+      status: 'invalid-signature',
+      code: 'INVALID_DECISION_APPROVAL',
+      reason: err?.message || 'Signature verification failed',
+    };
   }
 }
 
@@ -30416,8 +31219,8 @@ function verifyPatchApproval(patchSpec, approval, { secret = null, publicKey = n
       return ok ? { verified: true, reason: null } : { verified: false, reason: 'Invalid Ed25519 patch signature' };
     }
     if (approval.scheme === 'hmac-sha256') {
-      const key = secret || approval.secret;
-      if (!key) return { verified: false, reason: 'Missing HMAC secret for patch verification' };
+      const key = secret;
+      if (!key) return { verified: false, reason: 'Missing HMAC secret for patch verification (never read secret from untrusted patch)' };
       const computed = createHmac('sha256', key).update(payload).digest('hex');
       const a = Buffer.from(computed, 'hex');
       const b = Buffer.from(String(approval.signature), 'hex');
@@ -30460,6 +31263,7 @@ function compileDecisions(astOrGraph, resolvedDecisions = {}, approvals = {}, ve
   }
 
   let verifiedOwnerCount = 0;
+  let pinnedOwnerCount = 0;
 
   for (const hazard of hazards) {
     const answer = answers[hazard.id];
@@ -30504,18 +31308,26 @@ function compileDecisions(astOrGraph, resolvedDecisions = {}, approvals = {}, ve
 
     if (rawApproval) {
       const check = verifyDecisionApproval(rawApproval, {
-        secret: verifyOpts.secret ?? rawApproval.secret ?? null,
-        publicKey: verifyOpts.publicKey ?? rawApproval.publicKey ?? null,
+        secret: verifyOpts.secret ?? null,
+        publicKey: verifyOpts.publicKey ?? null,
+        trustedPublicKeys: verifyOpts.trustedPublicKeys ?? verifyOpts.trustRoot?.trustedPublicKeys ?? null,
+        trustedFingerprints: verifyOpts.trustedFingerprints ?? verifyOpts.trustRoot?.trustedFingerprints ?? null,
+        trustRoot: verifyOpts.trustRoot ?? null,
+        requirePinnedTrustRoot: Boolean(verifyOpts.requirePinnedTrustRoot),
         expectedDecisionId: hazard.id,
         expectedValue: answer,
         expectedDomain: features.domain,
         expectedVersion: verifyOpts.expectedVersion ?? features.version,
         expectedRevision: verifyOpts.expectedRevision ?? features.revision,
         expectedIntentHash: verifyOpts.expectedIntentHash ?? features.intentHash,
-        requireIntentHash: Boolean(verifyOpts.requireIntentHash),
+        requireIntentHash: Boolean(verifyOpts.requireIntentHash || verifyOpts.requirePinnedTrustRoot),
       });
+
       if (check.verified) {
         verifiedOwnerCount++;
+        if (check.isPinned) {
+          pinnedOwnerCount++;
+        }
         approvalRecord = {
           decisionId: hazard.id,
           value: answer,
@@ -30570,6 +31382,9 @@ function compileDecisions(astOrGraph, resolvedDecisions = {}, approvals = {}, ve
   }
 
   const allResolved = unresolvedHazards.length === 0 && errors.length === 0;
+  const hasProductionAuth = hazards.length > 0 && pinnedOwnerCount === hazards.length && allResolved;
+  const allOwnerSigned = hazards.length > 0 && verifiedOwnerCount === hazards.length && allResolved;
+
   const approvalSummaryStatus =
     !allResolved
       ? 'blocked-unresolved-hazards'
@@ -30598,9 +31413,10 @@ function compileDecisions(astOrGraph, resolvedDecisions = {}, approvals = {}, ve
     unresolvedHazards,
     resolvedDecisions: resolvedList,
     lockedDecisions,
+    hasProductionAuth,
     decisionApprovals: {
       status: approvalSummaryStatus,
-      allOwnerSigned: hazards.length > 0 && verifiedOwnerCount === hazards.length && allResolved,
+      allOwnerSigned,
       approvals: verifiedApprovals,
     },
     decisionsHash,
@@ -31654,7 +32470,7 @@ function buildCanonicalGraph(
   let lineage = [];
   lineage = appendLineage(lineage, {
     kind: 'intent',
-    summary: `Parsed ${ast.domain}@${ast.version} (${ast.parserBridge?.engine || 'isl'}) -> intentHash:${intentHash.slice(0, 12)}`,
+    summary: `Parsed ${ast.domain}@${ast.version} (isl) -> intentHash:${intentHash.slice(0, 12)}`,
     timestamp,
   });
   lineage = appendLineage(lineage, {
@@ -31672,6 +32488,16 @@ function buildCanonicalGraph(
     timestamp,
   });
 
+  const portableParserBridge = ast.parserBridge
+    ? {
+        losslessExpressionCount: ast.parserBridge.losslessExpressionCount ?? 0,
+        quantifiersPreserved: ast.parserBridge.quantifiersPreserved ?? 0,
+        oldRefsPreserved: ast.parserBridge.oldRefsPreserved ?? 0,
+        quantifiers: ast.parserBridge.quantifiers || [],
+        oldRefs: ast.parserBridge.oldRefs || [],
+      }
+    : null;
+
   const semantic = {
     domain: ast.domain,
     version: ast.version,
@@ -31684,7 +32510,7 @@ function buildCanonicalGraph(
       declaredEffects: ast.effects,
       actors,
       permissions,
-      parserBridge: ast.parserBridge,
+      parserBridge: portableParserBridge,
     },
   };
   if (executableIr) {
@@ -34446,6 +35272,7 @@ function runChallenger(canonicalGraph, options = {}) {
 const __mod_core_index_mjs = (() => {
 const { DEFAULT_CODEC_ISLX_SOURCE, DEFAULT_CODEC_XYQ_SOURCE, DEFAULT_KV_ISLX_SOURCE, DEFAULT_TRANSFER_ISLX_SOURCE, DEFAULT_TRANSFER_XYQ_SOURCE, DEFAULT_VM_ISLX_SOURCE, ISLX_KERNEL_PATH, WHOLESTACK_ISL_CORE_PATH, canonicalJson, compileExecutableViaKernel, deepFreeze, ensureIslCoreLoaded, ensureKernelLoaded, extractImplementationBlock, formatCanonicalGraphToIslx, formatCanonicalGraphToXyq, formatExpr, getIslCoreBridgeStatus, getKernelBridgeStatus, normalizeIslExpr, parseExpressionFallback, parseIslxSource, parseXyqosSource, sha256 } = __mod_core_isl_bridge_mjs;
 const { ALL_SAFETY_AXIOM_IDS, CODEC_SAFETY_AXIOMS, HAZARD_RULES, IMMUTABLE_SAFETY_AXIOMS, KV_SAFETY_AXIOMS, SAFETY_AXIOM_IDS, VM_SAFETY_AXIOMS, compileDecisions, detectStructuralHazards, extractStructuralFeatures, generateOwnerKeyPair, signDecisionApproval, signPatchApproval, verifyDecisionApproval, verifyPatchApproval } = __mod_core_decisions_mjs;
+const { computePublicKeyFingerprint, verifyAgainstTrustRoot, evaluateProductionReleaseGate } = __mod_core_trust_root_mjs;
 const { appendLineage, applySemanticPatch, buildCanonicalGraph, buildInterfaceAbi, computeGraphHash, createLineageEntry, exportCleanRoomGraph } = __mod_core_graph_mjs;
 const { CODEC_DEGENERATE_REALIZATIONS, DEGENERATE_REALIZATIONS, KV_DEGENERATE_REALIZATIONS, VM_DEGENERATE_REALIZATIONS, evaluateAstExpr, evaluateContractPredicates, runChallenger } = __mod_core_challenger_mjs;
 const DEFAULT_TRANSFER_DECISIONS = Object.freeze({
@@ -34724,6 +35551,9 @@ function verifySpecRoundTrip(sourceText, options = {}) {
   __exports["verifyDecisionApproval"] = verifyDecisionApproval;
   __exports["signPatchApproval"] = signPatchApproval;
   __exports["verifyPatchApproval"] = verifyPatchApproval;
+  __exports["computePublicKeyFingerprint"] = computePublicKeyFingerprint;
+  __exports["verifyAgainstTrustRoot"] = verifyAgainstTrustRoot;
+  __exports["evaluateProductionReleaseGate"] = evaluateProductionReleaseGate;
   __exports["createLineageEntry"] = createLineageEntry;
   __exports["appendLineage"] = appendLineage;
   __exports["computeGraphHash"] = computeGraphHash;
@@ -37833,11 +38663,12 @@ const __mod_codegen_rust_index_mjs = (() => {
 const { createHash } = __nodeShims["node:crypto"];
 const { spawnSync } = __nodeShims["node:child_process"];
 const { existsSync, mkdirSync, readFileSync, writeFileSync } = __nodeShims["node:fs"];
+const { homedir } = __nodeShims["node:os"];
 const { dirname, join, resolve } = __nodeShims["node:path"];
 const { fileURLToPath } = __nodeShims["node:url"];
 const kernelModule = __mod_kernel_index_mjs;
 const RUST_RUNTIME_PRELUDE = "use std::cell::RefCell;\nuse std::collections::{BTreeMap, HashMap};\nuse std::io::{self, BufRead, BufReader, BufWriter, StdinLock, StdoutLock, Write};\nuse std::rc::Rc;\n\n// ============================================================================\n// Dynamic Value Model (std-only, interior mutability via Rc<RefCell<...>>)\n// ============================================================================\n\n#[derive(Clone, Debug)]\nenum Val {\n    Null,\n    Bool(bool),\n    Int(i64),\n    Float(f64),\n    Bytes(Rc<RefCell<Vec<u8>>>),\n    Str(String),\n    Arr(Rc<RefCell<Vec<Val>>>),\n    Obj(Rc<RefCell<BTreeMap<String, Val>>>),\n}\n\nimpl PartialEq for Val {\n    fn eq(&self, other: &Self) -> bool {\n        match (self, other) {\n            (Val::Null, Val::Null) => true,\n            (Val::Bool(a), Val::Bool(b)) => a == b,\n            (Val::Int(a), Val::Int(b)) => a == b,\n            (Val::Float(a), Val::Float(b)) => a == b,\n            (Val::Int(a), Val::Float(b)) => {\n                b.is_finite()\n                    && b.fract() == 0.0\n                    && *b >= (i64::MIN as f64)\n                    && *b <= (i64::MAX as f64)\n                    && *a == (*b as i64)\n            }\n            (Val::Float(a), Val::Int(b)) => {\n                a.is_finite()\n                    && a.fract() == 0.0\n                    && *a >= (i64::MIN as f64)\n                    && *a <= (i64::MAX as f64)\n                    && (*a as i64) == *b\n            }\n            (Val::Str(a), Val::Str(b)) => a == b,\n            (Val::Bytes(a), Val::Bytes(b)) => Rc::ptr_eq(a, b),\n            (Val::Arr(a), Val::Arr(b)) => Rc::ptr_eq(a, b),\n            (Val::Obj(a), Val::Obj(b)) => Rc::ptr_eq(a, b),\n            _ => false,\n        }\n    }\n}\n\nimpl Val {\n    fn new_bytes(data: Vec<u8>) -> Self {\n        Val::Bytes(Rc::new(RefCell::new(data)))\n    }\n\n    fn new_arr(items: Vec<Val>) -> Self {\n        Val::Arr(Rc::new(RefCell::new(items)))\n    }\n\n    fn new_obj(map: BTreeMap<String, Val>) -> Self {\n        Val::Obj(Rc::new(RefCell::new(map)))\n    }\n\n    fn is_truthy(&self) -> bool {\n        match self {\n            Val::Null => false,\n            Val::Bool(b) => *b,\n            Val::Int(n) => *n != 0,\n            Val::Float(f) => *f != 0.0 && !f.is_nan(),\n            Val::Str(s) => !s.is_empty(),\n            Val::Bytes(_) | Val::Arr(_) | Val::Obj(_) => true,\n        }\n    }\n\n    fn is_null(&self) -> bool {\n        matches!(self, Val::Null)\n    }\n\n    fn as_i64(&self) -> Result<i64, String> {\n        match self {\n            Val::Int(n) => Ok(*n),\n            Val::Float(f) => {\n                if f.is_finite() {\n                    Ok(*f as i64)\n                } else {\n                    Err(\"cannot convert non-finite float to i64\".to_string())\n                }\n            }\n            Val::Bool(b) => Ok(if *b { 1 } else { 0 }),\n            _ => Err(format!(\"expected integer, got {:?}\", self)),\n        }\n    }\n\n    fn as_f64(&self) -> Result<f64, String> {\n        match self {\n            Val::Int(n) => Ok(*n as f64),\n            Val::Float(f) => Ok(*f),\n            Val::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),\n            _ => Err(format!(\"expected number, got {:?}\", self)),\n        }\n    }\n\n    fn as_str(&self) -> Result<&str, String> {\n        match self {\n            Val::Str(s) => Ok(s.as_str()),\n            _ => Err(format!(\"expected string, got {:?}\", self)),\n        }\n    }\n\n    fn as_bytes_rc(&self) -> Result<&Rc<RefCell<Vec<u8>>>, String> {\n        match self {\n            Val::Bytes(rc) => Ok(rc),\n            _ => Err(format!(\"expected bytes, got {:?}\", self)),\n        }\n    }\n\n    fn as_arr_rc(&self) -> Result<&Rc<RefCell<Vec<Val>>>, String> {\n        match self {\n            Val::Arr(rc) => Ok(rc),\n            _ => Err(format!(\"expected array, got {:?}\", self)),\n        }\n    }\n\n    fn as_obj_rc(&self) -> Result<&Rc<RefCell<BTreeMap<String, Val>>>, String> {\n        match self {\n            Val::Obj(rc) => Ok(rc),\n            _ => Err(format!(\"expected object, got {:?}\", self)),\n        }\n    }\n\n    fn to_display_string(&self) -> String {\n        match self {\n            Val::Null => \"null\".to_string(),\n            Val::Bool(b) => if *b { \"true\" } else { \"false\" }.to_string(),\n            Val::Int(n) => n.to_string(),\n            Val::Float(f) => f.to_string(),\n            Val::Str(s) => s.clone(),\n            Val::Bytes(_) | Val::Arr(_) | Val::Obj(_) => self.to_json_string(),\n        }\n    }\n\n    fn deep_clone(&self) -> Self {\n        match self {\n            Val::Null => Val::Null,\n            Val::Bool(b) => Val::Bool(*b),\n            Val::Int(n) => Val::Int(*n),\n            Val::Float(f) => Val::Float(*f),\n            Val::Str(s) => Val::Str(s.clone()),\n            Val::Bytes(rc) => Val::new_bytes(rc.borrow().clone()),\n            Val::Arr(rc) => {\n                let items = rc.borrow().iter().map(|v| v.deep_clone()).collect();\n                Val::new_arr(items)\n            }\n            Val::Obj(rc) => {\n                let mut map = BTreeMap::new();\n                for (k, v) in rc.borrow().iter() {\n                    map.insert(k.clone(), v.deep_clone());\n                }\n                Val::new_obj(map)\n            }\n        }\n    }\n\n    fn get_prop(&self, key: &str) -> Result<Val, String> {\n        match self {\n            Val::Obj(rc) => Ok(rc.borrow().get(key).cloned().unwrap_or(Val::Null)),\n            Val::Arr(rc) if key == \"length\" => Ok(Val::Int(rc.borrow().len() as i64)),\n            Val::Str(s) if key == \"length\" => Ok(Val::Int(s.encode_utf16().count() as i64)),\n            Val::Bytes(rc) if key == \"length\" => Ok(Val::Int(rc.borrow().len() as i64)),\n            Val::Null => Err(format!(\"cannot read property '{}' of null\", key)),\n            _ => Ok(Val::Null),\n        }\n    }\n\n    fn set_prop(&self, key: &str, val: Val) -> Result<(), String> {\n        match self {\n            Val::Obj(rc) => {\n                rc.borrow_mut().insert(key.to_string(), val);\n                Ok(())\n            }\n            _ => Err(format!(\"cannot set property '{}' on non-object\", key)),\n        }\n    }\n\n    fn get_index(&self, idx: &Val) -> Result<Val, String> {\n        match self {\n            Val::Obj(rc) => {\n                let key = match idx {\n                    Val::Str(s) => s.clone(),\n                    _ => idx.to_display_string(),\n                };\n                Ok(rc.borrow().get(&key).cloned().unwrap_or(Val::Null))\n            }\n            Val::Arr(rc) => {\n                let i = idx.as_i64()?;\n                let arr = rc.borrow();\n                if i >= 0 && (i as usize) < arr.len() {\n                    Ok(arr[i as usize].clone())\n                } else {\n                    Ok(Val::Null)\n                }\n            }\n            Val::Bytes(rc) => {\n                let i = idx.as_i64()?;\n                let buf = rc.borrow();\n                if i >= 0 && (i as usize) < buf.len() {\n                    Ok(Val::Int(buf[i as usize] as i64))\n                } else {\n                    Ok(Val::Null)\n                }\n            }\n            Val::Str(s) => {\n                let i = idx.as_i64()?;\n                if i >= 0 {\n                    if let Some(ch) = s.chars().nth(i as usize) {\n                        return Ok(Val::Str(ch.to_string()));\n                    }\n                }\n                Ok(Val::Null)\n            }\n            _ => Err(format!(\"cannot index into {:?}\", self)),\n        }\n    }\n\n    fn set_index(&self, idx: &Val, val: Val) -> Result<(), String> {\n        match self {\n            Val::Obj(rc) => {\n                let key = match idx {\n                    Val::Str(s) => s.clone(),\n                    _ => idx.to_display_string(),\n                };\n                rc.borrow_mut().insert(key, val);\n                Ok(())\n            }\n            Val::Arr(rc) => {\n                let i = idx.as_i64()?;\n                if i < 0 {\n                    return Err(format!(\"negative array index {}\", i));\n                }\n                let u = i as usize;\n                let mut arr = rc.borrow_mut();\n                if u < arr.len() {\n                    arr[u] = val;\n                    Ok(())\n                } else if u == arr.len() {\n                    arr.push(val);\n                    Ok(())\n                } else {\n                    Err(format!(\n                        \"array index {} out of bounds (len {})\",\n                        u,\n                        arr.len()\n                    ))\n                }\n            }\n            Val::Bytes(rc) => {\n                let i = idx.as_i64()?;\n                let v = val.as_i64()?;\n                let mut buf = rc.borrow_mut();\n                if i < 0 || (i as usize) >= buf.len() {\n                    return Err(format!(\"bytes index {} out of bounds (len {})\", i, buf.len()));\n                }\n                buf[i as usize] = (v & 0xFF) as u8;\n                Ok(())\n            }\n            _ => Err(format!(\"cannot set index on {:?}\", self)),\n        }\n    }\n\n    fn to_json_string(&self) -> String {\n        let mut out = String::new();\n        self.write_json(&mut out);\n        out\n    }\n\n    fn write_json(&self, out: &mut String) {\n        match self {\n            Val::Null => out.push_str(\"null\"),\n            Val::Bool(b) => out.push_str(if *b { \"true\" } else { \"false\" }),\n            Val::Int(n) => out.push_str(&n.to_string()),\n            Val::Float(f) => {\n                if f.is_finite() {\n                    out.push_str(&f.to_string());\n                } else {\n                    out.push_str(\"null\");\n                }\n            }\n            Val::Str(s) => write_json_str(s, out),\n            Val::Bytes(rc) => {\n                let b64 = base64_encode(&rc.borrow());\n                write_json_str(&b64, out);\n            }\n            Val::Arr(rc) => {\n                out.push('[');\n                let arr = rc.borrow();\n                for (i, item) in arr.iter().enumerate() {\n                    if i > 0 {\n                        out.push(',');\n                    }\n                    item.write_json(out);\n                }\n                out.push(']');\n            }\n            Val::Obj(rc) => {\n                out.push('{');\n                let map = rc.borrow();\n                for (i, (k, v)) in map.iter().enumerate() {\n                    if i > 0 {\n                        out.push(',');\n                    }\n                    write_json_str(k, out);\n                    out.push(':');\n                    v.write_json(out);\n                }\n                out.push('}');\n            }\n        }\n    }\n}\n\nfn write_json_str(s: &str, out: &mut String) {\n    out.push('\"');\n    for ch in s.chars() {\n        match ch {\n            '\"' => out.push_str(\"\\\\\\\"\"),\n            '\\\\' => out.push_str(\"\\\\\\\\\"),\n            '\\x08' => out.push_str(\"\\\\b\"),\n            '\\x0c' => out.push_str(\"\\\\f\"),\n            '\\n' => out.push_str(\"\\\\n\"),\n            '\\r' => out.push_str(\"\\\\r\"),\n            '\\t' => out.push_str(\"\\\\t\"),\n            c if (c as u32) < 0x20 => {\n                use std::fmt::Write;\n                let _ = write!(out, \"\\\\u{:04x}\", c as u32);\n            }\n            c => out.push(c),\n        }\n    }\n    out.push('\"');\n}\n\n// ============================================================================\n// Strict RFC 8259 JSON Parser (std-only)\n// ============================================================================\n\nstruct JsonParser<'a> {\n    bytes: &'a [u8],\n    pos: usize,\n}\n\nimpl<'a> JsonParser<'a> {\n    fn parse(input: &'a str) -> Result<Val, String> {\n        let mut p = JsonParser {\n            bytes: input.as_bytes(),\n            pos: 0,\n        };\n        p.skip_ws();\n        let val = p.parse_value()?;\n        p.skip_ws();\n        if p.pos != p.bytes.len() {\n            return Err(format!(\"trailing bytes at {}\", p.pos));\n        }\n        Ok(val)\n    }\n\n    fn skip_ws(&mut self) {\n        while self.pos < self.bytes.len() {\n            match self.bytes[self.pos] {\n                b' ' | b'\\t' | b'\\r' | b'\\n' => self.pos += 1,\n                _ => break,\n            }\n        }\n    }\n\n    fn peek(&self) -> Option<u8> {\n        self.bytes.get(self.pos).copied()\n    }\n\n    fn parse_value(&mut self) -> Result<Val, String> {\n        self.skip_ws();\n        match self.peek() {\n            Some(b'n') => self.parse_null(),\n            Some(b't') | Some(b'f') => self.parse_bool(),\n            Some(b'\"') => self.parse_string().map(Val::Str),\n            Some(b'[') => self.parse_array(),\n            Some(b'{') => self.parse_object(),\n            Some(b'-') | Some(b'0'..=b'9') => self.parse_number(),\n            Some(c) => Err(format!(\"unexpected byte {} at {}\", c, self.pos)),\n            None => Err(\"unexpected EOF\".to_string()),\n        }\n    }\n\n    fn parse_null(&mut self) -> Result<Val, String> {\n        if self.bytes[self.pos..].starts_with(b\"null\") {\n            self.pos += 4;\n            Ok(Val::Null)\n        } else {\n            Err(\"invalid null\".to_string())\n        }\n    }\n\n    fn parse_bool(&mut self) -> Result<Val, String> {\n        if self.bytes[self.pos..].starts_with(b\"true\") {\n            self.pos += 4;\n            Ok(Val::Bool(true))\n        } else if self.bytes[self.pos..].starts_with(b\"false\") {\n            self.pos += 5;\n            Ok(Val::Bool(false))\n        } else {\n            Err(\"invalid bool\".to_string())\n        }\n    }\n\n    fn parse_string(&mut self) -> Result<String, String> {\n        if self.peek() != Some(b'\"') {\n            return Err(\"expected '\\\"'\".to_string());\n        }\n        self.pos += 1;\n        let mut out = String::new();\n        while self.pos < self.bytes.len() {\n            let b = self.bytes[self.pos];\n            if b == b'\"' {\n                self.pos += 1;\n                return Ok(out);\n            }\n            if b == b'\\\\' {\n                self.pos += 1;\n                if self.pos >= self.bytes.len() {\n                    return Err(\"unterminated escape\".to_string());\n                }\n                let esc = self.bytes[self.pos];\n                self.pos += 1;\n                match esc {\n                    b'\"' => out.push('\"'),\n                    b'\\\\' => out.push('\\\\'),\n                    b'/' => out.push('/'),\n                    b'b' => out.push('\\x08'),\n                    b'f' => out.push('\\x0c'),\n                    b'n' => out.push('\\n'),\n                    b'r' => out.push('\\r'),\n                    b't' => out.push('\\t'),\n                    b'u' => {\n                        let code = self.parse_hex4()?;\n                        if (0xD800..=0xDBFF).contains(&code) {\n                            if self.pos + 2 <= self.bytes.len()\n                                && self.bytes[self.pos] == b'\\\\'\n                                && self.bytes[self.pos + 1] == b'u'\n                            {\n                                self.pos += 2;\n                                let low = self.parse_hex4()?;\n                                if (0xDC00..=0xDFFF).contains(&low) {\n                                    let combined = 0x10000\n                                        + (((code as u32 - 0xD800) << 10) | (low as u32 - 0xDC00));\n                                    let ch = char::from_u32(combined)\n                                        .ok_or_else(|| \"invalid unicode scalar\".to_string())?;\n                                    out.push(ch);\n                                } else {\n                                    return Err(\"invalid low surrogate\".to_string());\n                                }\n                            } else {\n                                return Err(\"unpaired high surrogate\".to_string());\n                            }\n                        } else {\n                            let ch = char::from_u32(code as u32)\n                                .ok_or_else(|| \"invalid unicode codepoint\".to_string())?;\n                            out.push(ch);\n                        }\n                    }\n                    _ => return Err(\"invalid escape\".to_string()),\n                }\n            } else if b < 0x20 {\n                return Err(\"unescaped control character\".to_string());\n            } else {\n                let rest = std::str::from_utf8(&self.bytes[self.pos..])\n                    .map_err(|_| \"invalid utf-8\".to_string())?;\n                let ch = rest.chars().next().unwrap();\n                out.push(ch);\n                self.pos += ch.len_utf8();\n            }\n        }\n        Err(\"unterminated string\".to_string())\n    }\n\n    fn parse_hex4(&mut self) -> Result<u16, String> {\n        if self.pos + 4 > self.bytes.len() {\n            return Err(\"truncated unicode escape\".to_string());\n        }\n        let hex = std::str::from_utf8(&self.bytes[self.pos..self.pos + 4])\n            .map_err(|_| \"invalid hex\".to_string())?;\n        let val = u16::from_str_radix(hex, 16).map_err(|_| \"invalid hex\".to_string())?;\n        self.pos += 4;\n        Ok(val)\n    }\n\n    fn parse_number(&mut self) -> Result<Val, String> {\n        let start = self.pos;\n        if self.peek() == Some(b'-') {\n            self.pos += 1;\n        }\n        match self.peek() {\n            Some(b'0') => {\n                self.pos += 1;\n            }\n            Some(b'1'..=b'9') => {\n                while matches!(self.peek(), Some(b'0'..=b'9')) {\n                    self.pos += 1;\n                }\n            }\n            _ => return Err(\"invalid number\".to_string()),\n        }\n        let mut is_float = false;\n        if self.peek() == Some(b'.') {\n            is_float = true;\n            self.pos += 1;\n            if !matches!(self.peek(), Some(b'0'..=b'9')) {\n                return Err(\"invalid fraction\".to_string());\n            }\n            while matches!(self.peek(), Some(b'0'..=b'9')) {\n                self.pos += 1;\n            }\n        }\n        if matches!(self.peek(), Some(b'e') | Some(b'E')) {\n            is_float = true;\n            self.pos += 1;\n            if matches!(self.peek(), Some(b'+') | Some(b'-')) {\n                self.pos += 1;\n            }\n            if !matches!(self.peek(), Some(b'0'..=b'9')) {\n                return Err(\"invalid exponent\".to_string());\n            }\n            while matches!(self.peek(), Some(b'0'..=b'9')) {\n                self.pos += 1;\n            }\n        }\n        let s = std::str::from_utf8(&self.bytes[start..self.pos])\n            .map_err(|_| \"invalid number utf8\".to_string())?;\n        if !is_float {\n            if let Ok(n) = s.parse::<i64>() {\n                return Ok(Val::Int(n));\n            }\n        }\n        let f = s.parse::<f64>().map_err(|_| \"invalid float\".to_string())?;\n        Ok(Val::Float(f))\n    }\n\n    fn parse_array(&mut self) -> Result<Val, String> {\n        self.pos += 1;\n        let mut items = Vec::new();\n        self.skip_ws();\n        if self.peek() == Some(b']') {\n            self.pos += 1;\n            return Ok(Val::new_arr(items));\n        }\n        loop {\n            items.push(self.parse_value()?);\n            self.skip_ws();\n            match self.peek() {\n                Some(b',') => self.pos += 1,\n                Some(b']') => {\n                    self.pos += 1;\n                    return Ok(Val::new_arr(items));\n                }\n                _ => return Err(\"expected ',' or ']'\".to_string()),\n            }\n        }\n    }\n\n    fn parse_object(&mut self) -> Result<Val, String> {\n        self.pos += 1;\n        let mut map = BTreeMap::new();\n        self.skip_ws();\n        if self.peek() == Some(b'}') {\n            self.pos += 1;\n            return Ok(Val::new_obj(map));\n        }\n        loop {\n            self.skip_ws();\n            let key = self.parse_string()?;\n            self.skip_ws();\n            if self.peek() != Some(b':') {\n                return Err(\"expected ':'\".to_string());\n            }\n            self.pos += 1;\n            let val = self.parse_value()?;\n            map.insert(key, val);\n            self.skip_ws();\n            match self.peek() {\n                Some(b',') => self.pos += 1,\n                Some(b'}') => {\n                    self.pos += 1;\n                    return Ok(Val::new_obj(map));\n                }\n                _ => return Err(\"expected ',' or '}'\".to_string()),\n            }\n        }\n    }\n}\n\nfn val_obj(entries: Vec<(&str, Val)>) -> Val {\n    let mut map = BTreeMap::new();\n    for (k, v) in entries {\n        map.insert(k.to_string(), v);\n    }\n    Val::new_obj(map)\n}\n\n// ============================================================================\n// Operators\n// ============================================================================\n\nfn op_neg(a: &Val) -> Result<Val, String> {\n    match a {\n        Val::Int(n) => Ok(Val::Int(n.wrapping_neg())),\n        Val::Float(f) => Ok(Val::Float(-*f)),\n        _ => Ok(Val::Int(a.as_i64()?.wrapping_neg())),\n    }\n}\n\nfn op_pos(a: &Val) -> Result<Val, String> {\n    match a {\n        Val::Int(n) => Ok(Val::Int(*n)),\n        Val::Float(f) => Ok(Val::Float(*f)),\n        _ => Ok(Val::Int(a.as_i64()?)),\n    }\n}\n\nfn op_bitnot(a: &Val) -> Result<Val, String> {\n    Ok(Val::Int(!a.as_i64()?))\n}\n\nfn op_add(a: &Val, b: &Val) -> Result<Val, String> {\n    if matches!(a, Val::Str(_)) || matches!(b, Val::Str(_)) {\n        return Ok(Val::Str(format!(\n            \"{}{}\",\n            a.to_display_string(),\n            b.to_display_string()\n        )));\n    }\n    match (a, b) {\n        (Val::Int(x), Val::Int(y)) => Ok(Val::Int(x.wrapping_add(*y))),\n        _ => Ok(Val::Float(a.as_f64()? + b.as_f64()?)),\n    }\n}\n\nfn op_sub(a: &Val, b: &Val) -> Result<Val, String> {\n    match (a, b) {\n        (Val::Int(x), Val::Int(y)) => Ok(Val::Int(x.wrapping_sub(*y))),\n        _ => Ok(Val::Float(a.as_f64()? - b.as_f64()?)),\n    }\n}\n\nfn op_mul(a: &Val, b: &Val) -> Result<Val, String> {\n    match (a, b) {\n        (Val::Int(x), Val::Int(y)) => Ok(Val::Int(x.wrapping_mul(*y))),\n        _ => Ok(Val::Float(a.as_f64()? * b.as_f64()?)),\n    }\n}\n\nfn op_div(a: &Val, b: &Val) -> Result<Val, String> {\n    match (a, b) {\n        (Val::Int(x), Val::Int(y)) => {\n            if *y == 0 {\n                Err(\"division by zero\".to_string())\n            } else {\n                Ok(Val::Int(x.wrapping_div(*y)))\n            }\n        }\n        _ => {\n            let y = b.as_f64()?;\n            if y == 0.0 {\n                Err(\"division by zero\".to_string())\n            } else {\n                Ok(Val::Float(a.as_f64()? / y))\n            }\n        }\n    }\n}\n\nfn op_mod(a: &Val, b: &Val) -> Result<Val, String> {\n    let x = a.as_i64()?;\n    let y = b.as_i64()?;\n    if y == 0 {\n        Err(\"modulo by zero\".to_string())\n    } else {\n        Ok(Val::Int(x.wrapping_rem(y)))\n    }\n}\n\nfn op_lt(a: &Val, b: &Val) -> Result<Val, String> {\n    match (a, b) {\n        (Val::Int(x), Val::Int(y)) => Ok(Val::Bool(*x < *y)),\n        (Val::Str(x), Val::Str(y)) => Ok(Val::Bool(x < y)),\n        _ => Ok(Val::Bool(a.as_f64()? < b.as_f64()?)),\n    }\n}\n\nfn op_lte(a: &Val, b: &Val) -> Result<Val, String> {\n    match (a, b) {\n        (Val::Int(x), Val::Int(y)) => Ok(Val::Bool(*x <= *y)),\n        (Val::Str(x), Val::Str(y)) => Ok(Val::Bool(x <= y)),\n        _ => Ok(Val::Bool(a.as_f64()? <= b.as_f64()?)),\n    }\n}\n\nfn op_gt(a: &Val, b: &Val) -> Result<Val, String> {\n    match (a, b) {\n        (Val::Int(x), Val::Int(y)) => Ok(Val::Bool(*x > *y)),\n        (Val::Str(x), Val::Str(y)) => Ok(Val::Bool(x > y)),\n        _ => Ok(Val::Bool(a.as_f64()? > b.as_f64()?)),\n    }\n}\n\nfn op_gte(a: &Val, b: &Val) -> Result<Val, String> {\n    match (a, b) {\n        (Val::Int(x), Val::Int(y)) => Ok(Val::Bool(*x >= *y)),\n        (Val::Str(x), Val::Str(y)) => Ok(Val::Bool(x >= y)),\n        _ => Ok(Val::Bool(a.as_f64()? >= b.as_f64()?)),\n    }\n}\n\nfn op_bitand(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()? & b.as_i64()?))\n}\n\nfn op_bitor(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()? | b.as_i64()?))\n}\n\nfn op_bitxor(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()? ^ b.as_i64()?))\n}\n\nfn op_shl(a: &Val, b: &Val) -> Result<Val, String> {\n    let x = a.as_i64()?;\n    let s = b.as_i64()?;\n    if s < 0 {\n        return Err(format!(\"negative shift {}\", s));\n    }\n    if s >= 64 {\n        Ok(Val::Int(0))\n    } else {\n        Ok(Val::Int(x.wrapping_shl(s as u32)))\n    }\n}\n\nfn op_shr(a: &Val, b: &Val) -> Result<Val, String> {\n    let x = a.as_i64()?;\n    let s = b.as_i64()?;\n    if s < 0 {\n        return Err(format!(\"negative shift {}\", s));\n    }\n    if s >= 64 {\n        Ok(Val::Int(if x < 0 { -1 } else { 0 }))\n    } else {\n        Ok(Val::Int(x >> (s as u32)))\n    }\n}\n\nfn op_ushr(a: &Val, b: &Val) -> Result<Val, String> {\n    let x = a.as_i64()?;\n    let s = b.as_i64()?;\n    let shift = (s as u32) & 31;\n    Ok(Val::Int(((x as u32) >> shift) as i64))\n}\n\n// ============================================================================\n// Base64 (Strict RFC 4648) & IEEE 802.3 CRC-32\n// ============================================================================\n\nconst B64_ENC: &[u8; 64] = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\n\nfn base64_encode(data: &[u8]) -> String {\n    if data.is_empty() {\n        return String::new();\n    }\n    let mut out = String::with_capacity(((data.len() + 2) / 3) * 4);\n    let mut i = 0;\n    while i < data.len() {\n        let b0 = data[i] as u32;\n        let has1 = i + 1 < data.len();\n        let has2 = i + 2 < data.len();\n        let b1 = if has1 { data[i + 1] as u32 } else { 0 };\n        let b2 = if has2 { data[i + 2] as u32 } else { 0 };\n        let triple = (b0 << 16) | (b1 << 8) | b2;\n        out.push(B64_ENC[((triple >> 18) & 0x3F) as usize] as char);\n        out.push(B64_ENC[((triple >> 12) & 0x3F) as usize] as char);\n        out.push(if has1 {\n            B64_ENC[((triple >> 6) & 0x3F) as usize] as char\n        } else {\n            '='\n        });\n        out.push(if has2 {\n            B64_ENC[(triple & 0x3F) as usize] as char\n        } else {\n            '='\n        });\n        i += 3;\n    }\n    out\n}\n\nfn b64_val(b: u8) -> Option<u8> {\n    match b {\n        b'A'..=b'Z' => Some(b - b'A'),\n        b'a'..=b'z' => Some(b - b'a' + 26),\n        b'0'..=b'9' => Some(b - b'0' + 52),\n        b'+' => Some(62),\n        b'/' => Some(63),\n        _ => None,\n    }\n}\n\nfn base64_decode_strict(s: &str) -> Result<Vec<u8>, ()> {\n    let bytes = s.as_bytes();\n    if bytes.is_empty() {\n        return Ok(Vec::new());\n    }\n    if bytes.len() % 4 != 0 {\n        return Err(());\n    }\n    let n = bytes.len();\n    let mut out = Vec::with_capacity((n / 4) * 3);\n    let mut i = 0;\n    while i < n {\n        let c0 = bytes[i];\n        let c1 = bytes[i + 1];\n        let c2 = bytes[i + 2];\n        let c3 = bytes[i + 3];\n        let is_last = i + 4 == n;\n\n        let v0 = b64_val(c0).ok_or(())? as u32;\n        let v1 = b64_val(c1).ok_or(())? as u32;\n\n        if c2 == b'=' {\n            if !is_last || c3 != b'=' || (v1 & 0x0F) != 0 {\n                return Err(());\n            }\n            let triple = (v0 << 18) | (v1 << 12);\n            out.push(((triple >> 16) & 0xFF) as u8);\n        } else if c3 == b'=' {\n            if !is_last {\n                return Err(());\n            }\n            let v2 = b64_val(c2).ok_or(())? as u32;\n            if (v2 & 0x03) != 0 {\n                return Err(());\n            }\n            let triple = (v0 << 18) | (v1 << 12) | (v2 << 6);\n            out.push(((triple >> 16) & 0xFF) as u8);\n            out.push(((triple >> 8) & 0xFF) as u8);\n        } else {\n            let v2 = b64_val(c2).ok_or(())? as u32;\n            let v3 = b64_val(c3).ok_or(())? as u32;\n            let triple = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;\n            out.push(((triple >> 16) & 0xFF) as u8);\n            out.push(((triple >> 8) & 0xFF) as u8);\n            out.push((triple & 0xFF) as u8);\n        }\n        i += 4;\n    }\n    Ok(out)\n}\n\nconst fn build_crc32_table() -> [u32; 256] {\n    let mut table = [0u32; 256];\n    let mut i = 0usize;\n    while i < 256 {\n        let mut c = i as u32;\n        let mut k = 0;\n        while k < 8 {\n            if (c & 1) != 0 {\n                c = 0xEDB8_8320 ^ (c >> 1);\n            } else {\n                c >>= 1;\n            }\n            k += 1;\n        }\n        table[i] = c;\n        i += 1;\n    }\n    table\n}\n\nstatic CRC32_TABLE: [u32; 256] = build_crc32_table();\n\nfn compute_crc32_ieee(data: &[u8]) -> u32 {\n    let mut crc = 0xFFFF_FFFFu32;\n    for &b in data {\n        let idx = ((crc ^ (b as u32)) & 0xFF) as usize;\n        crc = CRC32_TABLE[idx] ^ (crc >> 8);\n    }\n    crc ^ 0xFFFF_FFFFu32\n}\n\n// ============================================================================\n// Standard Built-in Intrinsics\n// ============================================================================\n\nfn parse_i64_str(s: &str) -> Result<i64, String> {\n    let t = s.trim();\n    if let Some(hex) = t.strip_prefix(\"0x\").or_else(|| t.strip_prefix(\"0X\")) {\n        i64::from_str_radix(hex, 16).map_err(|e| format!(\"invalid hex i64 '{}': {}\", s, e))\n    } else if let Some(hex) = t.strip_prefix(\"-0x\").or_else(|| t.strip_prefix(\"-0X\")) {\n        let v = u64::from_str_radix(hex, 16)\n            .map_err(|e| format!(\"invalid hex i64 '{}': {}\", s, e))?;\n        Ok((v.wrapping_neg()) as i64)\n    } else {\n        t.parse::<i64>()\n            .map_err(|e| format!(\"invalid decimal i64 '{}': {}\", s, e))\n    }\n}\n\nfn checked_res(res: Option<i64>) -> Val {\n    match res {\n        Some(v) => val_obj(vec![(\"ok\", Val::Bool(true)), (\"value\", Val::Int(v))]),\n        None => val_obj(vec![(\"ok\", Val::Bool(false)), (\"value\", Val::Int(0))]),\n    }\n}\n\nfn intr_i64(x: &Val) -> Result<Val, String> {\n    match x {\n        Val::Int(n) => Ok(Val::Int(*n)),\n        Val::Float(f) => {\n            if f.is_finite() {\n                Ok(Val::Int(*f as i64))\n            } else {\n                Err(\"i64: non-finite float\".to_string())\n            }\n        }\n        Val::Bool(b) => Ok(Val::Int(if *b { 1 } else { 0 })),\n        Val::Str(s) => Ok(Val::Int(parse_i64_str(s)?)),\n        _ => Err(format!(\"i64: unsupported value {:?}\", x)),\n    }\n}\n\nfn intr_i64_str(x: &Val) -> Result<Val, String> {\n    Ok(Val::Str(x.as_i64()?.to_string()))\n}\n\nfn intr_i64_to_num(x: &Val) -> Result<Val, String> {\n    Ok(Val::Int(x.as_i64()?))\n}\n\nfn intr_i64_checked_add(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(checked_res(a.as_i64()?.checked_add(b.as_i64()?)))\n}\n\nfn intr_i64_checked_sub(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(checked_res(a.as_i64()?.checked_sub(b.as_i64()?)))\n}\n\nfn intr_i64_checked_mul(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(checked_res(a.as_i64()?.checked_mul(b.as_i64()?)))\n}\n\nfn intr_i64_checked_div(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(checked_res(a.as_i64()?.checked_div(b.as_i64()?)))\n}\n\nfn intr_i64_checked_mod(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(checked_res(a.as_i64()?.checked_rem(b.as_i64()?)))\n}\n\nfn intr_i64_parse(x: &Val) -> Result<Val, String> {\n    let parsed = match x {\n        Val::Int(n) => Some(*n),\n        Val::Float(f) => {\n            if f.is_finite() && f.fract() == 0.0 && *f >= -9223372036854775808.0 && *f < 9223372036854775808.0 {\n                Some(*f as i64)\n            } else {\n                None\n            }\n        }\n        Val::Str(s) => {\n            let digits = s.strip_prefix('+').or_else(|| s.strip_prefix('-')).unwrap_or(s);\n            if !digits.is_empty() && digits.bytes().all(|c| c.is_ascii_digit()) {\n                s.strip_prefix('+').unwrap_or(s).parse::<i64>().ok()\n            } else {\n                None\n            }\n        }\n        _ => None,\n    };\n    Ok(checked_res(parsed))\n}\n\nfn intr_i64_checked_neg(a: &Val) -> Result<Val, String> {\n    Ok(checked_res(a.as_i64()?.checked_neg()))\n}\n\nfn intr_i64_wrap_add(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()?.wrapping_add(b.as_i64()?)))\n}\n\nfn intr_i64_wrap_sub(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()?.wrapping_sub(b.as_i64()?)))\n}\n\nfn intr_i64_wrap_mul(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()?.wrapping_mul(b.as_i64()?)))\n}\n\nfn intr_i64_wrap_div(a: &Val, b: &Val) -> Result<Val, String> {\n    let av = a.as_i64()?;\n    let bv = b.as_i64()?;\n    if bv == 0 {\n        return Err(\"i64_wrap_div: division by zero\".to_string());\n    }\n    Ok(Val::Int(av.wrapping_div(bv)))\n}\n\nfn intr_i64_wrap_mod(a: &Val, b: &Val) -> Result<Val, String> {\n    let av = a.as_i64()?;\n    let bv = b.as_i64()?;\n    if bv == 0 {\n        return Err(\"i64_wrap_mod: division by zero\".to_string());\n    }\n    Ok(Val::Int(av.wrapping_rem(bv)))\n}\n\nfn intr_i64_wrap_neg(a: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()?.wrapping_neg()))\n}\n\nfn intr_i64_and(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()? & b.as_i64()?))\n}\n\nfn intr_i64_or(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()? | b.as_i64()?))\n}\n\nfn intr_i64_xor(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Int(a.as_i64()? ^ b.as_i64()?))\n}\n\nfn intr_i64_shl(a: &Val, s: &Val) -> Result<Val, String> {\n    let av = a.as_i64()?;\n    let sv = s.as_i64()?;\n    Ok(Val::Int(av.wrapping_shl((sv as u32) & 63)))\n}\n\nfn intr_i64_shr(a: &Val, s: &Val) -> Result<Val, String> {\n    let av = a.as_i64()?;\n    let sv = s.as_i64()?;\n    Ok(Val::Int(av >> ((sv as u32) & 63)))\n}\n\nfn intr_i64_ushr(a: &Val, s: &Val) -> Result<Val, String> {\n    let av = a.as_i64()?;\n    let sv = s.as_i64()?;\n    Ok(Val::Int(((av as u64) >> ((sv as u32) & 63)) as i64))\n}\n\nfn intr_i64_eq(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Bool(a.as_i64()? == b.as_i64()?))\n}\n\nfn intr_i64_lt(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Bool(a.as_i64()? < b.as_i64()?))\n}\n\nfn intr_i64_lte(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Bool(a.as_i64()? <= b.as_i64()?))\n}\n\nfn intr_i64_gt(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Bool(a.as_i64()? > b.as_i64()?))\n}\n\nfn intr_i64_gte(a: &Val, b: &Val) -> Result<Val, String> {\n    Ok(Val::Bool(a.as_i64()? >= b.as_i64()?))\n}\n\n// Byte buffer intrinsics\n\nfn intr_bytes_new(len: &Val) -> Result<Val, String> {\n    let n = len.as_i64()?;\n    if n < 0 || n > 256 * 1024 * 1024 {\n        return Err(format!(\"bytes_new: invalid length {}\", n));\n    }\n    Ok(Val::new_bytes(vec![0u8; n as usize]))\n}\n\nfn intr_bytes_empty() -> Result<Val, String> {\n    Ok(Val::new_bytes(Vec::new()))\n}\n\nfn intr_bytes_from_b64(s: &Val) -> Result<Val, String> {\n    match s {\n        Val::Str(text) => match base64_decode_strict(text) {\n            Ok(data) => Ok(val_obj(vec![\n                (\"data\", Val::new_bytes(data)),\n                (\"ok\", Val::Bool(true)),\n            ])),\n            Err(()) => Ok(val_obj(vec![\n                (\"data\", Val::new_bytes(Vec::new())),\n                (\"ok\", Val::Bool(false)),\n            ])),\n        },\n        _ => Ok(val_obj(vec![\n            (\"data\", Val::new_bytes(Vec::new())),\n            (\"ok\", Val::Bool(false)),\n        ])),\n    }\n}\n\nfn intr_bytes_to_b64(b: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    Ok(Val::Str(base64_encode(&rc.borrow())))\n}\n\nfn intr_bytes_len(b: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    Ok(Val::Int(rc.borrow().len() as i64))\n}\n\nfn intr_bytes_get(b: &Val, idx: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let i = idx.as_i64()?;\n    let buf = rc.borrow();\n    if i < 0 || (i as usize) >= buf.len() {\n        return Err(format!(\"bytes_get: index {} out of bounds (len {})\", i, buf.len()));\n    }\n    Ok(Val::Int(buf[i as usize] as i64))\n}\n\nfn intr_bytes_set(b: &Val, idx: &Val, val: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let i = idx.as_i64()?;\n    let v = val.as_i64()?;\n    let mut buf = rc.borrow_mut();\n    if i < 0 || (i as usize) >= buf.len() {\n        return Err(format!(\"bytes_set: index {} out of bounds (len {})\", i, buf.len()));\n    }\n    buf[i as usize] = (v & 0xFF) as u8;\n    Ok(Val::Null)\n}\n\nfn intr_bytes_push(b: &Val, val: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let v = val.as_i64()?;\n    rc.borrow_mut().push((v & 0xFF) as u8);\n    Ok(Val::Null)\n}\n\nfn clamp_slice_bounds(len: usize, start: i64, end: i64) -> (usize, usize) {\n    let l = len as i64;\n    let s = start.clamp(0, l) as usize;\n    let e = end.clamp(s as i64, l) as usize;\n    (s, e)\n}\n\nfn intr_bytes_slice(b: &Val, start: &Val, end: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let sv = start.as_i64()?;\n    let ev = end.as_i64()?;\n    let buf = rc.borrow();\n    let (s, e) = clamp_slice_bounds(buf.len(), sv, ev);\n    Ok(Val::new_bytes(buf[s..e].to_vec()))\n}\n\nfn intr_bytes_concat(a: &Val, b: &Val) -> Result<Val, String> {\n    let rca = a.as_bytes_rc()?;\n    let rcb = b.as_bytes_rc()?;\n    let ba = rca.borrow();\n    let bb = rcb.borrow();\n    let mut out = Vec::with_capacity(ba.len() + bb.len());\n    out.extend_from_slice(&ba);\n    out.extend_from_slice(&bb);\n    Ok(Val::new_bytes(out))\n}\n\nfn intr_bytes_ascii(b: &Val, start: &Val, end: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let sv = start.as_i64()?;\n    let ev = end.as_i64()?;\n    let buf = rc.borrow();\n    let (s, e) = clamp_slice_bounds(buf.len(), sv, ev);\n    let mut out = String::with_capacity(e - s);\n    for &byte in &buf[s..e] {\n        out.push(byte as char);\n    }\n    Ok(Val::Str(out))\n}\n\nfn intr_bytes_u16_be(b: &Val, off: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let o = off.as_i64()?;\n    let buf = rc.borrow();\n    if o < 0 || (o as usize) + 2 > buf.len() {\n        return Err(format!(\"bytes_u16_be: offset {} out of bounds (len {})\", o, buf.len()));\n    }\n    let u = o as usize;\n    Ok(Val::Int(u16::from_be_bytes([buf[u], buf[u + 1]]) as i64))\n}\n\nfn intr_bytes_u32_be(b: &Val, off: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let o = off.as_i64()?;\n    let buf = rc.borrow();\n    if o < 0 || (o as usize) + 4 > buf.len() {\n        return Err(format!(\"bytes_u32_be: offset {} out of bounds (len {})\", o, buf.len()));\n    }\n    let u = o as usize;\n    Ok(Val::Int(u32::from_be_bytes([\n        buf[u],\n        buf[u + 1],\n        buf[u + 2],\n        buf[u + 3],\n    ]) as i64))\n}\n\nfn intr_bytes_write_u32_be(b: &Val, off: &Val, val: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let o = off.as_i64()?;\n    let v = val.as_i64()?;\n    let mut buf = rc.borrow_mut();\n    if o < 0 || (o as usize) + 4 > buf.len() {\n        return Err(format!(\n            \"bytes_write_u32_be: offset {} out of bounds (len {})\",\n            o,\n            buf.len()\n        ));\n    }\n    let u = o as usize;\n    let bytes = (v as u32).to_be_bytes();\n    buf[u..u + 4].copy_from_slice(&bytes);\n    Ok(Val::Null)\n}\n\nfn intr_bytes_i64_be(b: &Val, off: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let o = off.as_i64()?;\n    let buf = rc.borrow();\n    if o < 0 || (o as usize) + 8 > buf.len() {\n        return Err(format!(\"bytes_i64_be: offset {} out of bounds (len {})\", o, buf.len()));\n    }\n    let u = o as usize;\n    let mut arr = [0u8; 8];\n    arr.copy_from_slice(&buf[u..u + 8]);\n    Ok(Val::Int(i64::from_be_bytes(arr)))\n}\n\nfn intr_bytes_i64_le(b: &Val, off: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let o = off.as_i64()?;\n    let buf = rc.borrow();\n    if o < 0 || (o as usize) + 8 > buf.len() {\n        return Err(format!(\"bytes_i64_le: offset {} out of bounds (len {})\", o, buf.len()));\n    }\n    let u = o as usize;\n    let mut arr = [0u8; 8];\n    arr.copy_from_slice(&buf[u..u + 8]);\n    Ok(Val::Int(i64::from_le_bytes(arr)))\n}\n\nfn intr_bytes_write_i64_le(b: &Val, off: &Val, val: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let o = off.as_i64()?;\n    let v = val.as_i64()?;\n    let mut buf = rc.borrow_mut();\n    if o < 0 || (o as usize) + 8 > buf.len() {\n        return Err(format!(\n            \"bytes_write_i64_le: offset {} out of bounds (len {})\",\n            o,\n            buf.len()\n        ));\n    }\n    let u = o as usize;\n    buf[u..u + 8].copy_from_slice(&v.to_le_bytes());\n    Ok(Val::Null)\n}\n\nfn intr_crc32_ieee(b: &Val) -> Result<Val, String> {\n    let rc = b.as_bytes_rc()?;\n    let crc = compute_crc32_ieee(&rc.borrow());\n    Ok(Val::Int(crc as i64))\n}\n\n// Value / collection intrinsics\n\nfn intr_len(v: &Val) -> Result<Val, String> {\n    match v {\n        Val::Arr(rc) => Ok(Val::Int(rc.borrow().len() as i64)),\n        Val::Bytes(rc) => Ok(Val::Int(rc.borrow().len() as i64)),\n        Val::Str(s) => Ok(Val::Int(s.encode_utf16().count() as i64)),\n        Val::Obj(rc) => Ok(Val::Int(rc.borrow().len() as i64)),\n        _ => Err(format!(\"len: unsupported value {:?}\", v)),\n    }\n}\n\nfn intr_push(arr: &Val, v: &Val) -> Result<Val, String> {\n    let rc = arr.as_arr_rc()?;\n    let mut a = rc.borrow_mut();\n    a.push(v.clone());\n    Ok(Val::Int(a.len() as i64))\n}\n\nfn intr_pop(arr: &Val) -> Result<Val, String> {\n    let rc = arr.as_arr_rc()?;\n    Ok(rc.borrow_mut().pop().unwrap_or(Val::Null))\n}\n\nfn intr_has_key(obj: &Val, k: &Val) -> Result<Val, String> {\n    match obj {\n        Val::Obj(rc) => {\n            let key = match k {\n                Val::Str(s) => s.clone(),\n                _ => k.to_display_string(),\n            };\n            Ok(Val::Bool(rc.borrow().contains_key(&key)))\n        }\n        _ => Ok(Val::Bool(false)),\n    }\n}\n\nfn intr_keys(obj: &Val) -> Result<Val, String> {\n    match obj {\n        Val::Obj(rc) => {\n            let list = rc.borrow().keys().map(|k| Val::Str(k.clone())).collect();\n            Ok(Val::new_arr(list))\n        }\n        _ => Ok(Val::new_arr(Vec::new())),\n    }\n}\n\nfn intr_delete_key(obj: &Val, k: &Val) -> Result<Val, String> {\n    if let Val::Obj(rc) = obj {\n        let key = match k {\n            Val::Str(s) => s.clone(),\n            _ => k.to_display_string(),\n        };\n        rc.borrow_mut().remove(&key);\n    }\n    Ok(Val::Null)\n}\n\nfn intr_clone(v: &Val) -> Result<Val, String> {\n    Ok(v.deep_clone())\n}\n\nfn intr_is_int(v: &Val) -> Result<Val, String> {\n    Ok(Val::Bool(matches!(v, Val::Int(_))))\n}\n\nfn intr_is_str(v: &Val) -> Result<Val, String> {\n    Ok(Val::Bool(matches!(v, Val::Str(_))))\n}\n\nfn intr_is_obj(v: &Val) -> Result<Val, String> {\n    Ok(Val::Bool(matches!(v, Val::Obj(_))))\n}\n\nfn intr_to_int(v: &Val) -> Result<Val, String> {\n    intr_i64(v)\n}\n\nfn intr_str_len(s: &Val) -> Result<Val, String> {\n    Ok(Val::Int(s.as_str()?.encode_utf16().count() as i64))\n}\n\nfn intr_wasm_load8_u(rt: &mut Runtime<'_>, addr: &Val) -> Result<Val, String> {\n    let a = addr.as_i64()?;\n    if a < 0 || a >= 65536 {\n        return Err(format!(\"wasm_load8_u: out of bounds addr {}\", a));\n    }\n    Ok(Val::Int(rt.wasm_memory[a as usize] as i64))\n}\n\nfn intr_wasm_store8(rt: &mut Runtime<'_>, addr: &Val, val: &Val) -> Result<Val, String> {\n    let a = addr.as_i64()?;\n    let v = val.as_i64()?;\n    if a < 0 || a >= 65536 {\n        return Err(format!(\"wasm_store8: out of bounds addr {}\", a));\n    }\n    rt.wasm_memory[a as usize] = (v & 0xFF) as u8;\n    Ok(Val::Int(0))\n}\n\nfn intr_wasm_load64(rt: &mut Runtime<'_>, addr: &Val) -> Result<Val, String> {\n    let a = addr.as_i64()?;\n    if a < 0 || a + 8 > 65536 {\n        return Err(format!(\"wasm_load64: out of bounds addr {}\", a));\n    }\n    let u = a as usize;\n    let mut arr = [0u8; 8];\n    arr.copy_from_slice(&rt.wasm_memory[u..u + 8]);\n    Ok(Val::Int(i64::from_le_bytes(arr)))\n}\n\nfn intr_wasm_store64(rt: &mut Runtime<'_>, addr: &Val, val: &Val) -> Result<Val, String> {\n    let a = addr.as_i64()?;\n    let v = val.as_i64()?;\n    if a < 0 || a + 8 > 65536 {\n        return Err(format!(\"wasm_store64: out of bounds addr {}\", a));\n    }\n    let u = a as usize;\n    rt.wasm_memory[u..u + 8].copy_from_slice(&v.to_le_bytes());\n    Ok(Val::Int(0))\n}\n\nfn extract_single_arg(params: &Val, name: &str) -> Val {\n    match params {\n        Val::Arr(rc) => rc.borrow().first().cloned().unwrap_or(Val::Null),\n        Val::Obj(rc) => {\n            if let Some(v) = rc.borrow().get(name) {\n                v.clone()\n            } else {\n                params.clone()\n            }\n        }\n        _ => params.clone(),\n    }\n}\n\nfn extract_call_arg(params: &Val, idx: usize, name: &str) -> Val {\n    match params {\n        Val::Arr(rc) => rc.borrow().get(idx).cloned().unwrap_or(Val::Null),\n        Val::Obj(rc) => rc.borrow().get(name).cloned().unwrap_or(Val::Null),\n        _ => {\n            if idx == 0 {\n                params.clone()\n            } else {\n                Val::Null\n            }\n        }\n    }\n}\n\n// ============================================================================\n// islx-stdio/v1 RPC Runtime with Re-Entrant Call Dispatch\n// ============================================================================\n\nstruct IoCtx<'a> {\n    reader: BufReader<StdinLock<'a>>,\n    writer: BufWriter<StdoutLock<'a>>,\n}\n\nimpl<'a> IoCtx<'a> {\n    fn send_frame(&mut self, frame: &Val) -> io::Result<()> {\n        let line = frame.to_json_string();\n        self.writer.write_all(line.as_bytes())?;\n        self.writer.write_all(b\"\\n\")?;\n        self.writer.flush()\n    }\n\n    fn read_next_frame(&mut self) -> io::Result<Option<Val>> {\n        let mut line = String::new();\n        loop {\n            line.clear();\n            let n = self.reader.read_line(&mut line)?;\n            if n == 0 {\n                return Ok(None);\n            }\n            let trimmed = line.trim();\n            if trimmed.is_empty() {\n                continue;\n            }\n            match JsonParser::parse(trimmed) {\n                Ok(v) => return Ok(Some(v)),\n                Err(e) => {\n                    return Err(io::Error::new(\n                        io::ErrorKind::InvalidData,\n                        format!(\"invalid JSON frame: {e}\"),\n                    ));\n                }\n            }\n        }\n    }\n}\n\nstruct Runtime<'a> {\n    io_ctx: IoCtx<'a>,\n    state: AppState,\n    wasm_memory: Vec<u8>,\n    current_call_id: i64,\n    next_effect_id: i64,\n    pending_effect_results: HashMap<(i64, i64), Val>,\n}\n\nimpl<'a> Runtime<'a> {\n    fn perform_effect(&mut self, effect: &str, args: Val) -> Result<Val, String> {\n        let call_id = self.current_call_id;\n        let effect_id = self.next_effect_id;\n        self.next_effect_id += 1;\n\n        let req = val_obj(vec![\n            (\"args\", args),\n            (\"callId\", Val::Int(call_id)),\n            (\"effect\", Val::Str(effect.to_string())),\n            (\"effectId\", Val::Int(effect_id)),\n            (\"type\", Val::Str(\"effect\".to_string())),\n        ]);\n        self.io_ctx\n            .send_frame(&req)\n            .map_err(|e| format!(\"effect send error: {}\", e))?;\n\n        if let Some(res) = self.pending_effect_results.remove(&(call_id, effect_id)) {\n            return Ok(res);\n        }\n\n        loop {\n            let frame = match self\n                .io_ctx\n                .read_next_frame()\n                .map_err(|e| format!(\"effect read error: {}\", e))?\n            {\n                Some(f) => f,\n                None => {\n                    return Err(\"stdin closed while awaiting effect_result\".to_string());\n                }\n            };\n            let ftype = frame\n                .get_prop(\"type\")\n                .ok()\n                .and_then(|v| match v {\n                    Val::Str(s) => Some(s),\n                    _ => None,\n                })\n                .unwrap_or_default();\n\n            match ftype.as_str() {\n                \"call\" => {\n                    self.dispatch_call(&frame)\n                        .map_err(|e| format!(\"re-entrant call io error: {}\", e))?;\n                }\n                \"effect_result\" => {\n                    let cid = frame\n                        .get_prop(\"callId\")\n                        .ok()\n                        .and_then(|v| v.as_i64().ok())\n                        .unwrap_or(-1);\n                    let eid = frame\n                        .get_prop(\"effectId\")\n                        .ok()\n                        .and_then(|v| v.as_i64().ok())\n                        .unwrap_or(-1);\n                    let res = frame.get_prop(\"result\").unwrap_or(Val::Null);\n                    if cid == call_id && eid == effect_id {\n                        return Ok(res);\n                    }\n                    self.pending_effect_results.insert((cid, eid), res);\n                }\n                _ => {}\n            }\n        }\n    }\n\n    fn dispatch_call(&mut self, frame: &Val) -> io::Result<()> {\n        let call_id = frame\n            .get_prop(\"callId\")\n            .ok()\n            .and_then(|v| v.as_i64().ok())\n            .unwrap_or(0);\n        let method = frame\n            .get_prop(\"method\")\n            .ok()\n            .and_then(|v| match v {\n                Val::Str(s) => Some(s),\n                _ => None,\n            })\n            .unwrap_or_default();\n        let params = frame\n            .get_prop(\"params\")\n            .unwrap_or_else(|_| Val::new_obj(BTreeMap::new()));\n\n        let prev_call_id = self.current_call_id;\n        self.current_call_id = call_id;\n\n        let outcome: Result<Val, String> = match method.as_str() {\n            \"ping\" => Ok(val_obj(vec![\n                (\"domain\", Val::Str(ISLX_DOMAIN.to_string())),\n                (\"language\", Val::Str(\"rust\".to_string())),\n                (\"ok\", Val::Bool(true)),\n                (\"protocol\", Val::Str(\"islx-stdio/v1\".to_string())),\n            ])),\n            \"reset\" => {\n                self.pending_effect_results.clear();\n                self.wasm_memory.fill(0);\n                match AppState::new() {\n                    Ok(fresh) => {\n                        self.state = fresh;\n                        if HAS_USER_RESET {\n                            dispatch_method(self, \"reset\", params)\n                        } else {\n                            Ok(val_obj(vec![(\"ok\", Val::Bool(true))]))\n                        }\n                    }\n                    Err(e) => Err(e),\n                }\n            }\n            _ => dispatch_method(self, method.as_str(), params),\n        };\n\n        self.current_call_id = prev_call_id;\n\n        let reply = match outcome {\n            Ok(result) => val_obj(vec![\n                (\"callId\", Val::Int(call_id)),\n                (\"result\", result),\n                (\"type\", Val::Str(\"result\".to_string())),\n            ]),\n            Err(err_msg) => val_obj(vec![\n                (\"callId\", Val::Int(call_id)),\n                (\"error\", Val::Str(err_msg)),\n                (\"type\", Val::Str(\"error\".to_string())),\n            ]),\n        };\n        self.io_ctx.send_frame(&reply)\n    }\n}\n\nfn main() {\n    let stdin = io::stdin();\n    let stdout = io::stdout();\n    let initial_state = match AppState::new() {\n        Ok(s) => s,\n        Err(e) => {\n            eprintln!(\"islx rust runtime init failed: {e}\");\n            std::process::exit(1);\n        }\n    };\n    let mut rt = Runtime {\n        io_ctx: IoCtx {\n            reader: BufReader::new(stdin.lock()),\n            writer: BufWriter::new(stdout.lock()),\n        },\n        state: initial_state,\n        wasm_memory: vec![0u8; 65536],\n        current_call_id: 0,\n        next_effect_id: 1,\n        pending_effect_results: HashMap::new(),\n    };\n\n    loop {\n        match rt.io_ctx.read_next_frame() {\n            Ok(Some(frame)) => {\n                let ftype = frame\n                    .get_prop(\"type\")\n                    .ok()\n                    .and_then(|v| match v {\n                        Val::Str(s) => Some(s),\n                        _ => None,\n                    })\n                    .unwrap_or_default();\n                if ftype == \"call\" {\n                    if let Err(e) = rt.dispatch_call(&frame) {\n                        eprintln!(\"islx rust runtime io error: {e}\");\n                        std::process::exit(1);\n                    }\n                }\n            }\n            Ok(None) => break,\n            Err(e) => {\n                let reply = val_obj(vec![\n                    (\"callId\", Val::Int(0)),\n                    (\"error\", Val::Str(format!(\"frame parse error: {e}\"))),\n                    (\"type\", Val::Str(\"error\".to_string())),\n                ]);\n                let _ = rt.io_ctx.send_frame(&reply);\n            }\n        }\n    }\n}\n";
-const DEFAULT_RUSTC_BIN = (process.env.RUSTC || 'rustc');
+const DEFAULT_RUSTC_BIN = 'rustc';
 
 const INTRINSIC_ARITY = new Map([
   ['i64', 1],
@@ -38210,9 +39041,13 @@ class RustEmitter {
               `Function '${callee}' expects ${expected} argument(s), got ${args.length}`
             );
           }
-          const argExprs = args.map((a) => this.emitExpr(a));
-          const allArgs = ['rt', ...argExprs].join(', ');
-          return `usr_fn_${sanitizeIdent(callee)}(${allArgs})?`;
+          const temps = args.map((a) => [this.nextTemp('arg'), this.emitExpr(a)]);
+          if (temps.length === 0) {
+            return `usr_fn_${sanitizeIdent(callee)}(rt)?`;
+          }
+          const bindings = temps.map(([t, e]) => `let ${t} = ${e};`).join(' ');
+          const allArgs = ['rt', ...temps.map(([t]) => t)].join(', ');
+          return `{ ${bindings} usr_fn_${sanitizeIdent(callee)}(${allArgs})? }`;
         }
 
         throw new Error(`Unknown callee '${callee}' in CallExpr`);
@@ -38220,8 +39055,12 @@ class RustEmitter {
 
       case 'PerformExpr': {
         const effect = expr.effect;
-        const argsExpr = expr.args ? this.emitExpr(expr.args) : 'Val::Null';
-        return `rt.perform_effect(${rustStrLiteral(effect)}, ${argsExpr})?`;
+        if (!expr.args) {
+          return `rt.perform_effect(${rustStrLiteral(effect)}, Val::Null)?`;
+        }
+        const argTemp = this.nextTemp('eff');
+        const argsExpr = this.emitExpr(expr.args);
+        return `{ let ${argTemp} = ${argsExpr}; rt.perform_effect(${rustStrLiteral(effect)}, ${argTemp})? }`;
       }
 
       default:
@@ -38522,10 +39361,9 @@ function emitRustSource(programIr, options = {}) {
 }
 
 function resolveRustcBin() {
-  if (existsSync(DEFAULT_RUSTC_BIN)) {
-    return DEFAULT_RUSTC_BIN;
-  }
-  return 'rustc';
+  // rustup installs to ~/.cargo/bin, which GUI-launched processes often lack on PATH.
+  const rustupBin = join(homedir(), '.cargo/bin/rustc');
+  return existsSync(rustupBin) ? rustupBin : DEFAULT_RUSTC_BIN;
 }
 
 function compileIrToRustBinary(
@@ -38654,8 +39492,10 @@ const { execFileSync } = __nodeShims["node:child_process"];
 const { createHash } = __nodeShims["node:crypto"];
 const { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } = __nodeShims["node:fs"];
 const { join, resolve } = __nodeShims["node:path"];
+const { fileURLToPath } = __nodeShims["node:url"];
 const kernelModule = __mod_kernel_index_mjs;
-const TSC_BIN = (process.env.TSC_BIN || 'tsc');
+function resolveTscBin() { return 'tsc'; }
+const TSC_BIN = resolveTscBin();
 
 function resolveLinkedProgramIr(programIr, options = {}) {
   if (!programIr || programIr.kind !== 'Program') {
@@ -40095,7 +40935,7 @@ function compileIrToTypeScript(
   writeFileSync(tsconfigPath, `${JSON.stringify(tsconfig, null, 2)}\n`, 'utf8');
 
   try {
-    execFileSync(TSC_BIN, ['-p', tsconfigPath], {
+    execFileSync(resolveTscBin(), ['-p', tsconfigPath], {
       cwd: absOutDir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -40147,7 +40987,10 @@ const { existsSync, mkdirSync, readFileSync, writeFileSync } = __nodeShims["node
 const { tmpdir } = __nodeShims["node:os"];
 const { join, resolve } = __nodeShims["node:path"];
 const kernelModule = __mod_kernel_index_mjs;
-const PYTHON_BIN = '/opt/homebrew/bin/python3';
+// First interpreter that exists, else `python3` on PATH. An absolute path keeps the
+// Seatbelt exec allow-rule exact and works for processes started without a login PATH.
+const PYTHON_BIN =
+  ['/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3'].find((p) => existsSync(p)) ?? 'python3';
 
 function resolveLinkedProgramIr(programIr, options = {}) {
   if (!programIr || programIr.kind !== 'Program') {
@@ -41462,6 +42305,7 @@ const __mod_codegen_targets_index_mjs = (() => {
   __exports["compileIrToTypeScript"] = __mod_codegen_targets_typescript_mjs["compileIrToTypeScript"];
   __exports["emitPythonSource"] = __mod_codegen_targets_python_mjs["emitPythonSource"];
   __exports["compileIrToPython"] = __mod_codegen_targets_python_mjs["compileIrToPython"];
+  __exports["PYTHON_BIN"] = __mod_codegen_targets_python_mjs["PYTHON_BIN"];
   return __exports;
 })();
 
@@ -43442,6 +44286,7 @@ function analyzeLegacySource(source, { filename = 'legacy.ts', language = null }
 
   const __exports = {};
   __exports["detectLanguage"] = detectLanguage;
+  __exports["buildLineTable"] = buildLineTable;
   __exports["extractStateStructures"] = extractStateStructures;
   __exports["extractEntrypoints"] = extractEntrypoints;
   __exports["extractExternalEffects"] = extractExternalEffects;

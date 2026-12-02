@@ -1,0 +1,33 @@
+{
+  "name": "@islx/mcp",
+  "version": "3.0.3",
+  "type": "module",
+  "license": "(Apache-2.0 AND Elastic-2.0)",
+  "description": "ISLX Model Context Protocol (MCP) Stdio Server — Standalone Zero-Dependency Package",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ship-Gate/islx.git"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "bin": {
+    "islx-mcp": "./bin/islx-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "dist/",
+    "README.md",
+    "LICENSE",
+    "TRADEMARK.md"
+  ],
+  "scripts": {
+    "build": "node build-mcp-pkg.mjs",
+    "prepack": "node build-mcp-pkg.mjs"
+  },
+  "engines": {
+    "node": ">=20.20.2"
+  },
+  "homepage": "https://islx.dev"
+}

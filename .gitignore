@@ -1,5 +1,8 @@
 node_modules/
 dist/
+artifacts/
+packages/realizations/rust/bin/
+packages/realizations/rust/target/
 .DS_Store
 *.tgz
 *.vsix

@@ -1,4 +1,4 @@
-import { parseExpressionFallback } from './isl-bridge.mjs';
+import { parseExpressionFallback, parseImplementationViaKernel } from './isl-bridge.mjs';
 
 /**
  * Recursive deterministic evaluator for canonical Xyqos / ISL AST predicates
@@ -1662,6 +1662,24 @@ function runCompoundClauseMutations(allContracts, mutableClauses, allWitnesses, 
   return compoundResults;
 }
 
+function implementationPostconditions(implementationSource, canonicalGraph) {
+  let program = null;
+  try {
+    program = parseImplementationViaKernel(implementationSource, { domain: canonicalGraph?.semantic?.domain });
+  } catch {
+    return []; // unparseable source: compile already reported it; count nothing
+  }
+  const out = [];
+  for (const fn of program?.functions || []) {
+    if (!fn.exported) continue;
+    (fn.ensures || []).forEach((e, i) => {
+      if (e?.kind === 'Literal' && e.value === true) return; // `ensures true` constrains nothing
+      out.push({ id: `fn.${fn.name}.ensures.${i}`, kind: 'postcondition', behavior: fn.name, expression: `${fn.name} ensures #${i + 1}` });
+    });
+  }
+  return out;
+}
+
 /**
  * Automated Two-Tier Xyqos Challenger (Tier 1: deterministic loophole & vacuity synthesizer, 0 LLM tokens).
  * Evaluates canonical contract predicates against domain-appropriate degenerate realizations
@@ -1687,6 +1705,10 @@ export function runChallenger(canonicalGraph, options = {}) {
         c.kind === 'domain-invariant' ||
         c.kind === 'entity-invariant',
     );
+    // Exported implementation functions carry their own `ensures`; the prover's function-body
+    // VCs refute any no-op realization of them. They live outside the canonical graph (dropped by
+    // IR canonicalization), so the caller passes the implementation source to count them.
+    behavioralContracts.push(...implementationPostconditions(options.implementationSource, canonicalGraph));
     const hasContracts = behavioralContracts.length > 0;
     const loopholesFound = hasContracts
       ? []
@@ -1749,7 +1771,7 @@ export function runChallenger(canonicalGraph, options = {}) {
       },
       satisfiability: { passed: hasContracts },
       graphHash: canonicalGraph?.graphHash ?? null,
-      optionsUsed: options,
+      optionsUsed: { ...options, implementationSource: undefined },
     };
   }
 

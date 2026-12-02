@@ -1,0 +1,51 @@
+# ISLX Open-Core Repository Licensing Summary
+
+Copyright (c) 2026 Gentian Louis Mevlani / WholeStack / Ship-Gate.
+
+This public distribution (`Ship-Gate/islx`) uses a **dual-tier open-core licensing model** designed so anyone can adopt the ISLX specification, compiler, MCP server, and offline receipt verifier freely while protecting advanced synthesis and proving modules against unauthorized third-party SaaS resale.
+
+---
+
+## 1. Tier 1 — Permissive Core Standard (`Apache-2.0`)
+
+Unless a directory contains its own `LICENSE` file stating otherwise, all files in this repository are licensed under the **Apache License, Version 2.0** (`SPDX-License-Identifier: Apache-2.0`), see [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt) and <https://www.apache.org/licenses/LICENSE-2.0>.
+
+This includes:
+- `.islx` language specification, `ProgramIR` schema, `.islxpkg/v1` envelope format, and `islx.verification-receipt/v1` receipt format
+- `packages/core`, `packages/kernel`, `packages/codegen-wasm`, `packages/codegen-rust`, `packages/codegen-targets`, `packages/codegen-evm`
+- `packages/forge`, `packages/lens`, `packages/realizations`, `packages/worlds`, `packages/cli`, `packages/mcp`, `packages/mcp-pkg`, `packages/telemetry`
+- `bin/islx.mjs`, `editors/vscode-islx/`, `scripts/verify-receipts.mjs`, core documentation (`docs/`), and declarative `.islx` specimens (`examples/`)
+
+**Generated Output Clarification:** Code emitted by ISLX deterministic target generators (`.wasm`, `.rs`, `.ts`, `.py`, `.sol`) from your own `.islx` specifications belongs to you and is not restricted by ISLX's compiler licenses.
+
+---
+
+## 2. Tier 2 — Source-Available Modules (`Elastic-2.0`)
+
+When distributed in the `open-core` edition, the following directories each contain a `LICENSE` file placing their contents under the **Elastic License 2.0 (`ELv2`)** (`SPDX-License-Identifier: Elastic-2.0`), see [`LICENSES/Elastic-2.0.txt`](LICENSES/Elastic-2.0.txt) and <https://www.elastic.co/licensing/elastic-license>:
+
+- `packages/absorb` — Legacy JS/TS/Python/Rust-to-ISLX static analyzer and synthesizer
+- `packages/prover-smt` — Dual-SMT (`Z3` + `cvc5`) formal obligation compiler
+- `packages/repair-loop` — Counterexample-guided specification and implementation repair loop
+- `packages/migration-pipeline` — Automated legacy-to-ISLX migration pipeline
+- `packages/github-action` & `action.yml` — Self-hosted CI pull-request gate runner
+- `packages/browser-sdk` & `site/` — Browser playground compiler bundle
+- `packages/formal-proofs` & `packages/challenges` — Dual-SMT theorem and falsification suites
+- `packages/crux-engine` — Spec-by-Disagreement, Single-Draft X-Ray, Symbolic Induction, and Post-Diff PR Receipts
+
+**Summary of `Elastic-2.0` Permissions & Restrictions (Non-Normative):**
+- **Permitted:** Free local execution, internal company commercial use, CI execution on your own repositories, source inspection, and internal modification.
+- **Prohibited without a commercial agreement from Ship-Gate / WholeStack:**
+  1. Providing any Tier 2 module to third parties as a hosted or managed service;
+  2. Circumventing or removing license-key or feature-entitlement checks;
+  3. Removing or obscuring copyright, license, or trademark notices.
+
+*(To export a 100% pure OSI `Apache-2.0` distribution omitting all Tier 2 modules, build with `--edition community`.)*
+
+---
+
+## 3. Trademarks & Commercial Editions
+
+Neither `Apache-2.0` nor `Elastic-2.0` grants any rights to use the `ISLX`, `ShipGate`, `WholeStack`, `Jargonaut`, or `GuardeFi` names, logos, or certification marks. See [`TRADEMARK.md`](TRADEMARK.md).
+
+For **ISLX Living Desktop (`ISLX.app`)**, **ShipGate Team Cloud**, **ISLX Enterprise Control Plane (`islx-enterprise`)**, or commercial OEM/SaaS embedding licenses, contact WholeStack / Ship-Gate via <https://islx.dev>.
