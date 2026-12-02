@@ -1027,7 +1027,7 @@ export function buildCanonicalGraph(
   let lineage = [];
   lineage = appendLineage(lineage, {
     kind: 'intent',
-    summary: `Parsed ${ast.domain}@${ast.version} (${ast.parserBridge?.engine || 'isl'}) -> intentHash:${intentHash.slice(0, 12)}`,
+    summary: `Parsed ${ast.domain}@${ast.version} (isl) -> intentHash:${intentHash.slice(0, 12)}`,
     timestamp,
   });
   lineage = appendLineage(lineage, {
@@ -1045,6 +1045,16 @@ export function buildCanonicalGraph(
     timestamp,
   });
 
+  const portableParserBridge = ast.parserBridge
+    ? {
+        losslessExpressionCount: ast.parserBridge.losslessExpressionCount ?? 0,
+        quantifiersPreserved: ast.parserBridge.quantifiersPreserved ?? 0,
+        oldRefsPreserved: ast.parserBridge.oldRefsPreserved ?? 0,
+        quantifiers: ast.parserBridge.quantifiers || [],
+        oldRefs: ast.parserBridge.oldRefs || [],
+      }
+    : null;
+
   const semantic = {
     domain: ast.domain,
     version: ast.version,
@@ -1057,7 +1067,7 @@ export function buildCanonicalGraph(
       declaredEffects: ast.effects,
       actors,
       permissions,
-      parserBridge: ast.parserBridge,
+      parserBridge: portableParserBridge,
     },
   };
   if (executableIr) {

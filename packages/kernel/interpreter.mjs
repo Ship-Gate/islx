@@ -949,26 +949,61 @@ export function createKernelInstance(
     return { ok: true };
   }
 
+  const RECORD_STYLE_PARAM_NAMES = new Set([
+    'params',
+    'req',
+    'request',
+    'input',
+    'cmd',
+    'command',
+    'event',
+    'payload',
+    'opts',
+    'options',
+  ]);
+
   function resolveExportedArgs(fn, params) {
     const count = fn.params.length;
     if (count === 0) return [];
+    if (Array.isArray(params)) {
+      return Array.from({ length: count }, (_, idx) =>
+        params[idx] !== undefined ? params[idx] : 0n
+      );
+    }
+    if (params === undefined) {
+      if (count === 1 && RECORD_STYLE_PARAM_NAMES.has(fn.params[0])) {
+        return [{}];
+      }
+      return Array.from({ length: count }, () => 0n);
+    }
     if (count === 1) {
       if (
         params !== null &&
         typeof params === 'object' &&
-        !Array.isArray(params) &&
-        !(params instanceof IslxBytes) &&
-        fn.params[0] !== 'params' &&
-        Object.prototype.hasOwnProperty.call(params, fn.params[0])
+        !(params instanceof IslxBytes)
       ) {
-        return [params[fn.params[0]]];
+        if (
+          fn.params[0] !== 'params' &&
+          Object.prototype.hasOwnProperty.call(params, fn.params[0])
+        ) {
+          return [params[fn.params[0]]];
+        }
+        if (
+          Object.keys(params).length === 0 &&
+          !RECORD_STYLE_PARAM_NAMES.has(fn.params[0])
+        ) {
+          return [0n];
+        }
       }
-      return [params === undefined ? {} : params];
-    }
-    if (Array.isArray(params)) {
-      return params.slice(0, count);
+      return [params];
     }
     if (params !== null && typeof params === 'object') {
+      const hasAnyNamedKey = fn.params.some((p) =>
+        Object.prototype.hasOwnProperty.call(params, p)
+      );
+      if (!hasAnyNamedKey && Object.keys(params).length === 0) {
+        return Array.from({ length: count }, () => 0n);
+      }
       return fn.params.map((p) =>
         Object.prototype.hasOwnProperty.call(params, p) ? params[p] : null
       );

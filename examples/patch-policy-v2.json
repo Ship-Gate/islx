@@ -2,7 +2,7 @@
   "id": "patch-policy-v2",
   "summary": "Switch webhook deduplication policy to strict-dedup-by-provider-tx and require non-empty providerTxId",
   "expectRevision": 1,
-  "expectGraphHash": "7d55f0291b483898d139b2dc7c7037b6fc7064ad65a8940e2be15b8761709af6",
+  "expectGraphHash": "c0ff3249b4f3fed9eb494aea47a9be38ac887427766ab914d6fe23cf9c2c1e40",
   "updateDecisions": {
     "late-or-duplicate-webhook": "strict-dedup-by-provider-tx"
   },
@@ -20,9 +20,9 @@
     "kind": "islx.patch.approval.v1",
     "approver": "owner:islx-governance-example",
     "scheme": "ed25519",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAitwbk1za8s6wq3e4l+qMYKAt+E2SC/XKDaMH+xnAfh4=\n-----END PUBLIC KEY-----\n",
-    "signedPayloadHash": "a72a461543ec84a59baa46d9859143beaf663ea8bf13bf5289d408f2757702aa",
-    "signature": "4kaOxsVRO+x4kcIrtGtrbusrYY7Sqz7VkAYN83ot19npvg+Efq8DO1aO2r5iA0ki+RIABAaeTWRKOZnMpUvtBA==",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA4UzG6S9+syLkyy8yVgsJmseA+d9S29pWqj4CMsqmEVY=\n-----END PUBLIC KEY-----\n",
+    "signedPayloadHash": "d2cf1eb5744fbc4724edcdd6896165f87aea53de1b30bd70a68fd74654ece3a8",
+    "signature": "BS/WK3SJMU0G7Jy/+DERzpksLcZ3Pn1oFAoki9zElKOj9/DarlsjvEy3ylYW4ou1Tfqfti2w0ulpt3vvfpj/CQ==",
     "timestamp": "2026-01-01T00:00:00.000Z"
   }
 }

@@ -1224,29 +1224,93 @@ function parseFallbackDomain(sourceText, extractedEffectsByBehavior) {
     return null;
   };
 
+  const parseBracketAnnotations = (rawBracket = '') => {
+    const trimmed = String(rawBracket || '').trim();
+    if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return {};
+    const inner = trimmed.slice(1, -1).trim();
+    if (!inner) return {};
+    const out = {};
+    const segments = inner.match(/(?:[^,"]+|"[^"]*")+/g) || [];
+    for (const part of segments.map((s) => s.trim()).filter(Boolean)) {
+      const kv = part.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+)$/);
+      if (kv) {
+        const key = kv[1];
+        const rawVal = kv[2].trim();
+        if (rawVal === 'true') out[key] = true;
+        else if (rawVal === 'false') out[key] = false;
+        else if (rawVal.startsWith('"') && rawVal.endsWith('"')) out[key] = rawVal.slice(1, -1);
+        else out[key] = rawVal;
+      } else if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(part)) {
+        out[part] = true;
+      }
+    }
+    return out;
+  };
+
+  const collectFallbackMetrics = (node, metrics) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.kind === 'OldExpr') {
+      metrics.oldRefs.push(formatExpr(node));
+      collectFallbackMetrics(node.expression, metrics);
+      return;
+    }
+    if (node.kind === 'QuantifierExpr') {
+      collectFallbackMetrics(node.collection, metrics);
+      collectFallbackMetrics(node.predicate, metrics);
+      const varName = typeof node.variable === 'string' ? node.variable : node.variable?.name ?? '_';
+      metrics.quantifiers.push({
+        quantifier: node.quantifier,
+        variable: varName,
+        collection: formatExpr(node.collection),
+        expression: formatExpr(node),
+      });
+      return;
+    }
+    for (const v of Object.values(node)) {
+      if (Array.isArray(v)) v.forEach((el) => collectFallbackMetrics(el, metrics));
+      else if (v && typeof v === 'object') collectFallbackMetrics(v, metrics);
+    }
+  };
+
   const exprMetrics = { expressionCount: 0, quantifiers: [], oldRefs: [] };
   const wrapLine = (line) => {
-    const ast = parseExpressionFallback(line);
+    const cleaned = String(line || '').trim().replace(/^-\s+(?=\()/, '');
+    const ast = parseExpressionFallback(cleaned);
     exprMetrics.expressionCount++;
+    collectFallbackMetrics(ast, exprMetrics);
     const quantifiers = [];
     const oldRefs = [];
     collectExprTags(ast, quantifiers, oldRefs);
-    if (quantifiers.length) {
-      exprMetrics.quantifiers.push({ quantifier: quantifiers[0], expression: formatExpr(ast) });
-    }
-    if (oldRefs.length) exprMetrics.oldRefs.push(...oldRefs);
     return { expression: formatExpr(ast), ast, quantifiers, oldRefs };
   };
 
-  const entities = extractBlocks('entity').map(({ name, body }) => {
+  const entities = extractBlocks('entity').map(({ name, annRaw, body }) => {
     const invText = extractSubBlock(body, 'invariants');
     const permText = extractSubBlock(body, 'permissions');
     const lifeText = extractSubBlock(body, 'lifecycle');
     const fields = [];
+    let braceDepth = 0;
     for (const rawLine of body.split('\n')) {
-      const fm = rawLine.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_<>?]*)/);
-      if (fm && !['read', 'write', 'delete'].includes(fm[1])) {
-        fields.push({ name: fm[1], type: fm[2], optional: fm[2].endsWith('?'), annotations: {} });
+      const trimmed = rawLine.trim();
+      if (braceDepth === 0) {
+        const fm = trimmed.match(
+          /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_<>?]*)(\s*\[[^\]]*\])?/
+        );
+        if (fm && !['read', 'write', 'delete'].includes(fm[1])) {
+          const rawType = fm[2];
+          const optional = rawType.endsWith('?');
+          const cleanType = optional ? rawType.slice(0, -1) : rawType;
+          fields.push({
+            name: fm[1],
+            type: cleanType,
+            optional,
+            annotations: parseBracketAnnotations(fm[3] || ''),
+          });
+        }
+      }
+      for (const ch of rawLine) {
+        if (ch === '{') braceDepth++;
+        else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
       }
     }
     const invariants = invText
@@ -1265,25 +1329,71 @@ function parseFallbackDomain(sourceText, extractedEffectsByBehavior) {
       const transitions = [];
       const adjacency = {};
       for (const l of lifeText.split('\n')) {
-        const tm = l.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*->\s*([A-Za-z_][A-Za-z0-9_]*)/);
+        const tm = l.trim().match(/^(forbid\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*->\s*([A-Za-z_][A-Za-z0-9_]*)/);
         if (tm) {
-          transitions.push({ from: tm[1], to: tm[2], forbidden: false });
-          if (!adjacency[tm[1]]) adjacency[tm[1]] = [];
-          if (!adjacency[tm[1]].includes(tm[2])) adjacency[tm[1]].push(tm[2]);
-          if (!adjacency[tm[2]]) adjacency[tm[2]] = [];
+          const forbidden = Boolean(tm[1]);
+          const from = tm[2];
+          const to = tm[3];
+          transitions.push({ from, to, forbidden });
+          if (!forbidden) {
+            if (!adjacency[from]) adjacency[from] = [];
+            if (!adjacency[from].includes(to)) adjacency[from].push(to);
+            if (!adjacency[to]) adjacency[to] = [];
+          }
         }
       }
       lifecycle = { transitions, adjacency };
     }
-    return { name, annotations: {}, fields, invariants, permissions, lifecycle };
+    return { name, annotations: parseBracketAnnotations(annRaw), fields, invariants, permissions, lifecycle };
   });
 
   const behaviors = extractBlocks('behavior').map(({ name, annRaw, body }) => {
+    const parsedAnn = parseBracketAnnotations(annRaw);
     const effMatch = annRaw.match(/effects\s*:\s*"([^"]+)"/);
     const annEffects = effMatch ? effMatch[1].split(/[\s,;]+/).filter(Boolean) : [];
     const blockEffects = extractedEffectsByBehavior.get(name) || [];
     const effects = [...new Set([...annEffects, ...blockEffects])];
     const descMatch = body.match(/description\s*:\s*"([^"]+)"/);
+
+    const actorsText = extractSubBlock(body, 'actors');
+    const actors = [];
+    if (actorsText) {
+      const actorRe = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\{([^}]*)\}/g;
+      let am;
+      while ((am = actorRe.exec(actorsText)) !== null) {
+        const constraints = [];
+        for (const al of am[2].split('\n')) {
+          const cm = al.trim().match(/^must\s*:\s*(.+)$/);
+          if (cm) constraints.push(cm[1].trim());
+        }
+        actors.push({ name: am[1], constraints });
+      }
+    }
+
+    const inputText = extractSubBlock(body, 'input');
+    const inputs = [];
+    if (inputText) {
+      for (const il of inputText.split('\n')) {
+        const im = il.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_<>?]*)/);
+        if (im) {
+          const rawType = im[2];
+          const optional = rawType.endsWith('?');
+          inputs.push({
+            name: im[1],
+            type: optional ? rawType.slice(0, -1) : rawType,
+            optional,
+          });
+        }
+      }
+    }
+
+    const outputText = extractSubBlock(body, 'output');
+    const outputs = { success: null, errors: [] };
+    if (outputText) {
+      const sm = outputText.match(/\bsuccess\s*:\s*([A-Za-z_][A-Za-z0-9_<>?]*)/);
+      if (sm) outputs.success = sm[1];
+    }
+
     const preText = extractSubBlock(body, 'preconditions');
     const postText = extractSubBlock(body, 'postconditions');
     const invText = extractSubBlock(body, 'invariants');
@@ -1292,9 +1402,32 @@ function parseFallbackDomain(sourceText, extractedEffectsByBehavior) {
       : [];
     const postconditions = [];
     if (postText) {
-      const inner = postText.replace(/success\s+implies\s*\{/, '').replace(/\}\s*$/, '');
-      for (const l of inner.split('\n').map((s) => s.trim()).filter(Boolean)) {
-        postconditions.push({ condition: 'success', ...wrapLine(l) });
+      const blockRe = /\b([A-Za-z_][A-Za-z0-9_]*)\s+implies\s*\{/g;
+      let bm;
+      let matchedBlocks = 0;
+      while ((bm = blockRe.exec(postText)) !== null) {
+        matchedBlocks++;
+        const condName = bm[1];
+        let d = 0;
+        const bStart = bm.index + bm[0].length - 1;
+        for (let idx = bStart; idx < postText.length; idx++) {
+          if (postText[idx] === '{') d++;
+          else if (postText[idx] === '}') {
+            d--;
+            if (d === 0) {
+              const inner = postText.slice(bStart + 1, idx);
+              for (const l of inner.split('\n').map((s) => s.trim()).filter(Boolean)) {
+                postconditions.push({ condition: condName, ...wrapLine(l) });
+              }
+              break;
+            }
+          }
+        }
+      }
+      if (matchedBlocks === 0) {
+        for (const l of postText.split('\n').map((s) => s.trim()).filter(Boolean)) {
+          postconditions.push({ condition: 'success', ...wrapLine(l) });
+        }
       }
     }
     const invariants = invText
@@ -1303,11 +1436,11 @@ function parseFallbackDomain(sourceText, extractedEffectsByBehavior) {
     return {
       name,
       description: descMatch ? descMatch[1] : null,
-      annotations: effMatch ? { effects: effMatch[1] } : {},
+      annotations: Object.keys(parsedAnn).length ? parsedAnn : effMatch ? { effects: effMatch[1] } : {},
       effects,
-      actors: [],
-      inputs: [],
-      outputs: { success: null, errors: [] },
+      actors,
+      inputs,
+      outputs,
       preconditions,
       postconditions,
       invariants,

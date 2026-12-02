@@ -1,6 +1,6 @@
 {
   "name": "@islx/mcp",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "license": "(Apache-2.0 AND Elastic-2.0)",
   "description": "ISLX Model Context Protocol (MCP) Stdio Server — Standalone Zero-Dependency Package",

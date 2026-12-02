@@ -18,7 +18,7 @@ export const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze(['2025-03-26', '2024-11
 export const DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 export const SERVER_INFO = Object.freeze({
   name: 'islx-mcp',
-  version: '2.0.0',
+  version: '3.0.1',
   wireContract: MCP_WIRE_CONTRACT_VERSION,
   receiptSchema: VERIFICATION_RECEIPT_SCHEMA,
   capabilityManifestSchema: CAPABILITY_MANIFEST_SCHEMA,

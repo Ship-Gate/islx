@@ -1,4 +1,4 @@
-# ISLX Open-Core Installation & Usage Guide (`v3.0.0`)
+# ISLX Open-Core Installation & Usage Guide (`v3.0.1`)
 
 > **Licensing:** Core language, compiler, target generators, CLI, MCP server, and VS Code/LSP extension are open-source under **`Apache-2.0`**. Advanced legacy absorption (`absorb`), Dual-SMT (`prover-smt`), CEGIS repair, and `crux-engine` modules are source-available under **`Elastic-2.0`** (free for local, CI, and internal company use; see [`LICENSE`](../LICENSE) and [`TRADEMARK.md`](../TRADEMARK.md)).
 
@@ -71,7 +71,7 @@ jobs:
         with:
           node-version: "20"
       - name: Install ISLX Open-Core CLI
-        run: npm install -g @islx/cli@3.0.0
+        run: npm install -g @islx/cli@3.0.1
       - name: Run ISLX Behavioral & Safety Gate
         run: |
           islx gate \

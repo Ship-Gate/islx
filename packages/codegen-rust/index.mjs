@@ -380,9 +380,13 @@ class RustEmitter {
               `Function '${callee}' expects ${expected} argument(s), got ${args.length}`
             );
           }
-          const argExprs = args.map((a) => this.emitExpr(a));
-          const allArgs = ['rt', ...argExprs].join(', ');
-          return `usr_fn_${sanitizeIdent(callee)}(${allArgs})?`;
+          const temps = args.map((a) => [this.nextTemp('arg'), this.emitExpr(a)]);
+          if (temps.length === 0) {
+            return `usr_fn_${sanitizeIdent(callee)}(rt)?`;
+          }
+          const bindings = temps.map(([t, e]) => `let ${t} = ${e};`).join(' ');
+          const allArgs = ['rt', ...temps.map(([t]) => t)].join(', ');
+          return `{ ${bindings} usr_fn_${sanitizeIdent(callee)}(${allArgs})? }`;
         }
 
         throw new Error(`Unknown callee '${callee}' in CallExpr`);
@@ -390,8 +394,12 @@ class RustEmitter {
 
       case 'PerformExpr': {
         const effect = expr.effect;
-        const argsExpr = expr.args ? this.emitExpr(expr.args) : 'Val::Null';
-        return `rt.perform_effect(${rustStrLiteral(effect)}, ${argsExpr})?`;
+        if (!expr.args) {
+          return `rt.perform_effect(${rustStrLiteral(effect)}, Val::Null)?`;
+        }
+        const argTemp = this.nextTemp('eff');
+        const argsExpr = this.emitExpr(expr.args);
+        return `{ let ${argTemp} = ${argsExpr}; rt.perform_effect(${rustStrLiteral(effect)}, ${argTemp})? }`;
       }
 
       default:

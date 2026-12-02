@@ -6,9 +6,16 @@ import { fileURLToPath } from 'node:url';
 import * as kernelModule from '../kernel/index.mjs';
 
 const LOCAL_TSC_BIN = fileURLToPath(new URL('../../node_modules/.bin/tsc', import.meta.url));
-export const TSC_BIN = existsSync(LOCAL_TSC_BIN)
-  ? LOCAL_TSC_BIN
-  : (process.env.TSC_BIN || 'tsc');
+const HOISTED_TSC_BIN = fileURLToPath(new URL('../../../../.bin/tsc', import.meta.url));
+function resolveTscBin() {
+  if (process.env.TSC_BIN) return process.env.TSC_BIN;
+  const cwdTsc = resolve(process.cwd(), 'node_modules', '.bin', 'tsc');
+  for (const candidate of [LOCAL_TSC_BIN, HOISTED_TSC_BIN, cwdTsc]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return 'tsc';
+}
+export const TSC_BIN = resolveTscBin();
 
 function resolveLinkedProgramIr(programIr, options = {}) {
   if (!programIr || programIr.kind !== 'Program') {
@@ -1448,7 +1455,7 @@ export function compileIrToTypeScript(
   writeFileSync(tsconfigPath, `${JSON.stringify(tsconfig, null, 2)}\n`, 'utf8');
 
   try {
-    execFileSync(TSC_BIN, ['-p', tsconfigPath], {
+    execFileSync(resolveTscBin(), ['-p', tsconfigPath], {
       cwd: absOutDir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],

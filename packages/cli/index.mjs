@@ -271,7 +271,10 @@ async function handleCheck(args, flags, io) {
     version: res.canonicalGraph?.semantic?.version ?? null,
     revision: res.canonicalGraph?.revision ?? null,
     graphHash: res.graphHash,
-    parsedByIslCore: res.canonicalGraph?.semantic?.capabilities?.parserBridge?.parsedByIslCore ?? false,
+    parsedByIslCore:
+      res.ast?.parserBridge?.parsedByIslCore ??
+      res.canonicalGraph?.semantic?.capabilities?.parserBridge?.parsedByIslCore ??
+      false,
     allDecisionsResolved: res.allDecisionsResolved,
     unresolvedHazards: (res.unresolvedHazards || []).map((h) => h.id),
     lineageValid: lineageAudit.valid,
@@ -1334,7 +1337,7 @@ async function handleRun(args, flags, io) {
   if (!method) {
     throw new Error(`No exported function found in ${abs}`);
   }
-  const params = typeof flags.params === 'string' ? JSON.parse(flags.params) : {};
+  const params = typeof flags.params === 'string' ? JSON.parse(flags.params) : undefined;
   const inst = createKernelInstance(programIr);
   await inst.reset({});
   const result = await inst.call(method, params);

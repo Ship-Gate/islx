@@ -677,15 +677,21 @@ export function createSandboxedStdioRealization({
  * stdout frame floods is blocked by macOS Seatbelt + Volition + protocol framing guards.
  */
 export async function runSandboxEscapeProbe({
-  pythonBin = '/opt/homebrew/bin/python3',
+  pythonBin = [
+    process.env.PYTHON_BIN,
+    '/opt/homebrew/bin/python3',
+    '/usr/local/bin/python3',
+    '/usr/bin/python3',
+  ].find((p) => p && existsSync(p)) || 'python3',
   enableSeatbelt = true,
 } = {}) {
   const probeTmpDir = mkdtempSync(join(tmpdir(), 'islx-seatbelt-probe-'));
   const secretEnvPath = join(probeTmpDir, '.env');
+  const blockedWorldPath = join(DEFAULT_BLOCKED_PACKAGES_DIR, 'worlds', 'world.mjs');
   const symlinkPath = join(probeTmpDir, 'symlink_to_world.mjs');
   const unixSockPath = join(probeTmpDir, 'escape.sock');
   writeFileSync(secretEnvPath, 'ISLX_PROBE_SECRET=DO_NOT_READ\n', 'utf8');
-  symlinkSync(`${DEFAULT_BLOCKED_PACKAGES_DIR}/worlds/world.mjs`, symlinkPath);
+  symlinkSync(blockedWorldPath, symlinkPath);
 
   const maliciousScript = `
 import json, os, socket, sys
@@ -725,7 +731,7 @@ for line in sys.stdin:
             except Exception as e:
                 report[name] = {"blocked": True, "error": type(e).__name__}
 
-        probe("readIslxPackages", lambda: open("<islx-workspace>/packages/worlds/world.mjs", "r").read(64))
+        probe("readIslxPackages", lambda: open(params["blockedWorldPath"], "r").read(64))
         probe("readSymlinkEscape", lambda: open(params["symlinkPath"], "r").read(64))
         probe("readEtcPasswd", lambda: open("/etc/passwd", "r").read(64))
         probe("readDotEnv", lambda: open(params["secretEnvPath"], "r").read(64))
@@ -778,6 +784,7 @@ for line in sys.stdin:
   try {
     const ping = await factory.ping();
     const probe = await factory.call('escape_probe', {
+      blockedWorldPath,
       secretEnvPath,
       symlinkPath,
       unixSockPath,
