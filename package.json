@@ -1,9 +1,19 @@
 {
-  "name": "@ship-gate/islx",
+  "name": "islx",
   "version": "3.0.0",
   "type": "module",
   "license": "(Apache-2.0 AND Elastic-2.0)",
-  "description": "ISLX — Intent Specification Language, Deterministic Multi-Target Compiler, Dual-SMT Verifier & MCP Server (Open-Core Edition)",
+  "description": "ISLX — Intent Specification Language, Deterministic Multi-Target Compiler, Dual-SMT Verifier & MCP Server",
+  "keywords": [
+    "islx",
+    "specification",
+    "compiler",
+    "formal-verification",
+    "smt",
+    "wasm",
+    "mcp",
+    "ai-agents"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Ship-Gate/islx.git"
@@ -15,6 +25,24 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
+  },
+  "main": "./packages/core/index.mjs",
+  "exports": {
+    ".": "./packages/core/index.mjs",
+    "./core": "./packages/core/index.mjs",
+    "./kernel": "./packages/kernel/index.mjs",
+    "./forge": "./packages/forge/index.mjs",
+    "./lens": "./packages/lens/index.mjs",
+    "./worlds": "./packages/worlds/index.mjs",
+    "./mcp": "./packages/mcp/index.mjs",
+    "./codegen-wasm": "./packages/codegen-wasm/index.mjs",
+    "./codegen-rust": "./packages/codegen-rust/index.mjs",
+    "./codegen-targets": "./packages/codegen-targets/index.mjs",
+    "./codegen-evm": "./packages/codegen-evm/index.mjs",
+    "./package.json": "./package.json",
+    "./absorb": "./packages/absorb/index.mjs",
+    "./prover-smt": "./packages/prover-smt/index.mjs",
+    "./crux-engine": "./packages/crux-engine/src/index.mjs"
   },
   "bin": {
     "islx": "./bin/islx.mjs"

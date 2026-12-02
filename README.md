@@ -1,25 +1,26 @@
-# `@ship-gate/islx` — Executable Intent Specification Language, Deterministic Compiler & MCP Verification Layer
+# `islx` — Executable Intent Specification Language, Deterministic Compiler & MCP Verification Layer
 
 > **Version:** `3.0.0` (Open-Core Release) · **License:** `(Apache-2.0 AND Elastic-2.0)` (see [`LICENSE`](LICENSE) & [`TRADEMARK.md`](TRADEMARK.md))  
-> **Runtime:** Node.js `>=20.20.2` ESM · **Runtime npm Dependencies:** `0` (`"dependencies": {}`)  
+> **npm:** [`islx`](https://www.npmjs.com/package/islx) & [`islx-mcp`](https://www.npmjs.com/package/islx-mcp) · **Runtime:** Node.js `>=20.20.2` ESM · **Dependencies:** `0` (`"dependencies": {}`)  
 > **Live Monograph:** **[https://islx.dev](https://islx.dev)** · **Browser Playground:** **[https://islx.dev/play](https://islx.dev/play)**
 
 **ISLX** separates software into a permanent **Normative Plane** (entities, invariants, permissions, pre/postconditions, explicit human hazard resolutions, and algebraic effect bounds) and a disposable **Executable Plane** (`islx-ir/v1` `ProgramIR`), lowering supported specifications with **`0` target-codegen LLM tokens** to **W3C WebAssembly 1.0 (`.wasm`), ARM64/x86_64 Rust, Strict TypeScript, Python 3, and Solidity (`^0.8.24` / ERC-7201)** while emitting independently replayable cryptographic receipts (`islx.verification-receipt/v1`).
 
 ---
 
-## Quickstart: Install & Run in 60 Seconds
+## Quickstart: Install in One Command
 
 Requires **Node.js `>= 20.20.2`** (`0` third-party npm runtime dependencies):
 
 ```bash
-# Option A: Install directly from the signed GitHub Release tarballs
-npm install -g https://github.com/Ship-Gate/islx/releases/download/v3.0.0/ship-gate-islx-3.0.0.tgz
-npm install -g https://github.com/Ship-Gate/islx/releases/download/v3.0.0/ship-gate-islx-mcp-2.1.0.tgz
+# Install locally in a project (CLI + ESM SDK) or globally
+npm install islx
 
-# Option B: Clone & run directly from source
-git clone https://github.com/Ship-Gate/islx.git && cd islx
-node bin/islx.mjs check examples/transfer.islx --decisions examples/decisions.json
+# Or install the CLI and standalone MCP server globally
+npm install -g islx islx-mcp
+
+# Check an ISLX specification & compile explicit hazard decisions
+npx islx check examples/transfer.islx --decisions examples/decisions.json
 ```
 
 ### Connect to Your Coding Agent via MCP (`Claude Code`, `Codex`, `Cursor`, `Claude Desktop`, `Antigravity`)

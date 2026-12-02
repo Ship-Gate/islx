@@ -1,6 +1,6 @@
 {
-  "name": "@ship-gate/islx-mcp",
-  "version": "2.1.0",
+  "name": "islx-mcp",
+  "version": "3.0.0",
   "type": "module",
   "license": "(Apache-2.0 AND Elastic-2.0)",
   "description": "ISLX Model Context Protocol (MCP) Stdio Server — Standalone Zero-Dependency Package",
@@ -28,5 +28,6 @@
   },
   "engines": {
     "node": ">=20.20.2"
-  }
+  },
+  "homepage": "https://islx.dev"
 }

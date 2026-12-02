@@ -4,25 +4,20 @@
 
 ---
 
-## 1. Install CLI & Standalone MCP Server from GitHub Releases
+## 1. Install from npm (`islx` & `islx-mcp`)
 
 Requires **Node.js `>= 20.20.2`** (`0` third-party npm runtime dependencies):
 
 ```bash
-# Install ISLX CLI (@ship-gate/islx) and Standalone MCP Server (@ship-gate/islx-mcp)
-npm install -g https://github.com/Ship-Gate/islx/releases/download/v3.0.0/ship-gate-islx-3.0.0.tgz
-npm install -g https://github.com/Ship-Gate/islx/releases/download/v3.0.0/ship-gate-islx-mcp-2.1.0.tgz
+# Install locally (CLI + ESM SDK) or globally
+npm install islx
+
+# Or install CLI + standalone MCP server globally
+npm install -g islx islx-mcp
 
 # Verify CLI & LSP self-check
-islx check examples/transfer.islx --decisions examples/decisions.json
-islx lsp --check
-```
-
-Or download the release assets and verify `SHA256SUMS.txt` offline before installing:
-
-```bash
-shasum -a 256 -c SHA256SUMS.txt
-npm install -g --offline ./ship-gate-islx-3.0.0.tgz ./ship-gate-islx-mcp-2.1.0.tgz
+npx islx check examples/transfer.islx --decisions examples/decisions.json
+npx islx lsp --check
 ```
 
 Optional host toolchains invoked via child processes when running unbounded proofs or native builds:
@@ -76,7 +71,7 @@ jobs:
         with:
           node-version: "20"
       - name: Install ISLX Open-Core CLI
-        run: npm install -g https://github.com/Ship-Gate/islx/releases/download/v3.0.0/ship-gate-islx-3.0.0.tgz
+        run: npm install -g islx@3.0.0
       - name: Run ISLX Behavioral & Safety Gate
         run: |
           islx gate \
