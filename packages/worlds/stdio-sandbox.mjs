@@ -8,14 +8,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createEffectAuthority } from './authority.mjs';
 
 export const ISLX_STDIO_PROTOCOL = 'islx-stdio/v1';
 /** @deprecated Use ISLX_STDIO_PROTOCOL */
 export const XYQOS_STDIO_PROTOCOL = ISLX_STDIO_PROTOCOL;
 export const SEATBELT_BIN = '/usr/bin/sandbox-exec';
-export const DEFAULT_BLOCKED_PACKAGES_DIR = new URL('..', import.meta.url).pathname.replace(/\/+$/, '');
+// This install's own `packages/` directory (the reference implementations a candidate must not read).
+export const DEFAULT_BLOCKED_PACKAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_MAX_FRAME_BYTES = 4 * 1024 * 1024; // 4 MiB
 
 function escapeSbplString(str) {
@@ -53,7 +55,7 @@ function resolveExecutablePath(command) {
  * - Denies process-fork
  * - Denies process-exec globally except for the resolved target runtime binary
  * - Denies all filesystem writes globally (except /dev/null and /dev/zero)
- * - Denies reading /etc/passwd, ~/.ssh, ~/.aws, any .env* file, and <islx-workspace>/packages/*
+ * - Denies reading /etc/passwd, ~/.ssh, ~/.aws, any .env* file, and this install's ISLX packages/*
  *   (kernel subpath matching also blocks symlink traversal into blocked paths!)
  */
 export function buildSeatbeltProfile({

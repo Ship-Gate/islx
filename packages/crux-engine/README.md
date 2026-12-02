@@ -63,12 +63,21 @@ Dual-framed (`NDJSON` + `Content-Length`) JSON-RPC 2.0 stdio server exposing 13 
 4. **Severity-Weighted & Field-Projected Ranking:** Ranks cruxes by `severityWeight × informationGainBits`, surfacing `CRITICAL` authorization/eligibility/financial flips ahead of `MEDIUM` 1-cent rounding tie-breakers and `LOW` diagnostic reason-string differences.
 5. **Mandatory Human Authority:** Rejects `autoApprove` or empty `approvedBy` across crystallization, reality evolution, and bidirectional resynthesis; unresolved business cruxes never silently self-approve.
 6. **Repository Epistemic Separation & Cryptographic Revocation:** Existing repository code is marked `OBSERVED_UNAPPROVED_CODE_BEHAVIOR` (descriptive of current execution, never assumed normative policy), and superseded lockfiles emit signed `islx.crux-revocation/v1` certificates enforced fail-closed.
+7. **Receipt Completeness:** Unmodeled changes stay visible in the PR receipt. Boundary replay confirms a concrete difference. `SHIP (PROVEN)` requires equivalence or a verified lock for every review item. Commercial VIC promotion also requires a human-approved review and dual-SMT proof against a human-approved signed lock for the promoted capability.
 
 ---
 
 ## Quickstart & Verification Commands
 
 ```bash
+# 0. From the main CLI, inside any repo:
+#    cruxes for the exported functions the prompt is about (falls back to a disclosed builtin template)
+islx crux "Customers can receive a refund within 30 days." [--fn calculateWindowRefundCents --choose option-b --approve-by you --out crux/refund]
+#    review committed changes with replayable inputs and a merge guard for other worktrees
+islx pr
+islx pr [main] [HEAD] [--approve-by you] [--allow net:egress:api.example.com]
+#    commercial builds can opt in to VIC promotion with --vic-registry .vic
+
 # 1. Surface scenario cruxes from a natural-language prompt
 node packages/crux-engine/bin/islx-crux.mjs crux "Customers can receive a refund within 30 days."
 

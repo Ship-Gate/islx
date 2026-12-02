@@ -610,6 +610,7 @@ export async function verifyImplementationAgainstCruxLock(
     revocations = [],
     minimumRequirementVersion = null,
     timeoutMs = 3500,
+    solverInfo = null,
   } = {},
 ) {
   if (!lockBundle || !lockBundle.payload || !lockBundle.signature) {
@@ -685,7 +686,7 @@ export async function verifyImplementationAgainstCruxLock(
     [candidate],
     canonicalParams,
     safetySpec,
-    { timeoutMs },
+    { timeoutMs, solverInfo },
   );
   if (candSafety.prunedUnsafeCandidates.length > 0) {
     const v = candSafety.prunedUnsafeCandidates[0];
@@ -725,7 +726,7 @@ export async function verifyImplementationAgainstCruxLock(
     candidate,
     canonicalParams,
     safetySpec,
-    { timeoutMs },
+    { timeoutMs, solverInfo },
   );
 
   if (smtCheck.equivalent) {

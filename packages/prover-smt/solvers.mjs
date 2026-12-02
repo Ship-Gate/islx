@@ -1,5 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
 export const DEFAULT_Z3_PATHS = Object.freeze([
   '/opt/homebrew/bin/z3',
@@ -8,7 +10,7 @@ export const DEFAULT_Z3_PATHS = Object.freeze([
 ]);
 
 export const DEFAULT_CVC5_PATHS = Object.freeze([
-  (process.env.CVC5_BIN || 'cvc5'),
+  join(homedir(), '.local/bin/cvc5'),
   '/opt/homebrew/bin/cvc5',
   '/usr/local/bin/cvc5',
   'cvc5',

@@ -429,16 +429,20 @@ export const DEFAULT_TRANSFER_ISLX_SOURCE = `domain IslxLedger {
 `;
 
 // Dynamic lazy-loaded bridge to WholeStack isl-core
+// The parser is vendored (./vendor/isl-parser, see its SOURCE.md) so every machine parses
+// identically. WHOLESTACK_ISL_CORE_PATH is no longer a load path: it survives only as the
+// frozen `parserBridge.islCorePath` identifier, because that string is hashed into every graph.
+const ISL_PARSER_PATH = fileURLToPath(new URL('./vendor/isl-parser/index.mjs', import.meta.url));
 let cachedIslCore = undefined;
 let islCoreLoadError = null;
 
 async function loadIslCoreModule() {
   if (cachedIslCore !== undefined) return cachedIslCore;
   try {
-    if (existsSync(WHOLESTACK_ISL_CORE_PATH)) {
-      const mod = await import(pathToFileURL(WHOLESTACK_ISL_CORE_PATH).href);
-      if (typeof mod.parseIslDomain === 'function') {
-        cachedIslCore = mod;
+    if (existsSync(ISL_PARSER_PATH)) {
+      const mod = await import(pathToFileURL(ISL_PARSER_PATH).href);
+      if (typeof mod.parse === 'function') {
+        cachedIslCore = { parseIslDomain: mod.parse };
         return cachedIslCore;
       }
     }
@@ -452,11 +456,11 @@ async function loadIslCoreModule() {
 // Kick off top-level preload so synchronous compileXyqosSpec can use parseIslDomain immediately
 let preloadedIslCore = null;
 try {
-  if (existsSync(WHOLESTACK_ISL_CORE_PATH)) {
-    const mod = await import(pathToFileURL(WHOLESTACK_ISL_CORE_PATH).href);
-    if (typeof mod.parseIslDomain === 'function') {
-      preloadedIslCore = mod;
-      cachedIslCore = mod;
+  if (existsSync(ISL_PARSER_PATH)) {
+    const mod = await import(pathToFileURL(ISL_PARSER_PATH).href);
+    if (typeof mod.parse === 'function') {
+      preloadedIslCore = { parseIslDomain: mod.parse };
+      cachedIslCore = preloadedIslCore;
     }
   }
 } catch (err) {
@@ -466,7 +470,7 @@ try {
 export function getIslCoreBridgeStatus() {
   return {
     available: Boolean(preloadedIslCore?.parseIslDomain),
-    path: WHOLESTACK_ISL_CORE_PATH,
+    path: ISL_PARSER_PATH,
     error: islCoreLoadError,
   };
 }

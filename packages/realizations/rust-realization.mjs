@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeInitialBalances } from './stateful-js.mjs';
@@ -8,7 +9,9 @@ const RUST_DIR = fileURLToPath(new URL('./rust', import.meta.url));
 const SRC_PATH = join(RUST_DIR, 'src/main.rs');
 const BIN_DIR = join(RUST_DIR, 'bin');
 const BIN_PATH = join(BIN_DIR, 'transfer_engine');
-const RUSTC_PATH = (process.env.RUSTC || 'rustc');
+// rustup's install location, else `rustc` on PATH.
+const RUSTUP_RUSTC = join(homedir(), '.cargo/bin/rustc');
+const RUSTC_PATH = existsSync(RUSTUP_RUSTC) ? RUSTUP_RUSTC : 'rustc';
 
 let compiledChecked = false;
 
@@ -30,9 +33,18 @@ export function ensureRustBinary({ force = false } = {}) {
   }
   if (needsCompile) {
     mkdirSync(BIN_DIR, { recursive: true });
-    execFileSync(RUSTC_PATH, ['-O', SRC_PATH, '-o', BIN_PATH], {
-      stdio: 'pipe',
-    });
+    // Build in a private directory, then rename into place. Test files run as separate
+    // processes; sharing rustc's intermediate object files in BIN_DIR breaks their link steps.
+    const buildDir = mkdtempSync(join(BIN_DIR, 'build-'));
+    try {
+      const builtPath = join(buildDir, 'transfer_engine');
+      execFileSync(RUSTC_PATH, ['-O', SRC_PATH, '-o', builtPath], {
+        stdio: 'pipe',
+      });
+      renameSync(builtPath, BIN_PATH);
+    } finally {
+      rmSync(buildDir, { recursive: true, force: true });
+    }
   }
   compiledChecked = true;
   return BIN_PATH;

@@ -2,7 +2,7 @@
 import { compileExecutableIslx, createKernelInstance } from '../kernel/index.mjs';
 import { compileIrToWasm } from '../codegen-wasm/index.mjs';
 import { compileIrToRustBinary } from '../codegen-rust/index.mjs';
-import { compileIrToTypeScript, compileIrToPython } from '../codegen-targets/index.mjs';
+import { compileIrToTypeScript, compileIrToPython, PYTHON_BIN } from '../codegen-targets/index.mjs';
 import { createSandboxedStdioRealization } from '../worlds/index.mjs';
 import { compileIslxSpec, DEFAULT_TRANSFER_ISLX_SOURCE, DEFAULT_TRANSFER_DECISIONS } from '../core/index.mjs';
 import { proveIslxGraphSmt } from '../prover-smt/index.mjs';
@@ -438,7 +438,7 @@ export async function verifyMinskyUniversalityAcrossEngines({
     });
     disposables.push(tsTarget);
     const pyTarget = createSandboxedStdioRealization({
-      command: '/opt/homebrew/bin/python3',
+      command: PYTHON_BIN,
       args: ['-u', pyRes.pyPath],
       enableSeatbelt: true,
     });
@@ -626,7 +626,7 @@ export async function verifyRule110AcrossEngines({
     });
     disposables.push(tsTarget);
     const pyTarget = createSandboxedStdioRealization({
-      command: '/opt/homebrew/bin/python3',
+      command: PYTHON_BIN,
       args: ['-u', pyRes.pyPath],
       enableSeatbelt: true,
     });

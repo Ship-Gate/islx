@@ -265,6 +265,10 @@ function isProvablyNonNegativeSmtInt(smtIntExpr, nonNegSyms) {
   const s = String(smtIntExpr || '').trim();
   if (/^\d+$/.test(s)) return true;
   if (nonNegSyms.has(s)) return true;
+  if (s.startsWith('(ite ') && s.endsWith(')')) {
+    const parts = splitTopLevelSexprList(s.slice(5, -1).trim());
+    return parts.length === 3 && parts.slice(1).every((branch) => isProvablyNonNegativeSmtInt(branch, nonNegSyms));
+  }
   if ((s.startsWith('(+ ') || s.startsWith('(* ')) && s.endsWith(')')) {
     const parts = splitTopLevelSexprList(s.slice(3, -1).trim());
     return parts.length > 0 && parts.every((p) => isProvablyNonNegativeSmtInt(p, nonNegSyms));
@@ -524,6 +528,12 @@ function symbolicallyEvaluateIrFunction(fnDecl, argMap, fnTable, callStack, stat
         if (op === '<' || op === '<=' || op === '>' || op === '>=') {
           const li = toIntVal(l.value);
           const ri = toIntVal(r.value);
+          if ((op === '<' || op === '>=') && ri.expr === '0') {
+            const bounds = extractNonNegativeSmtAtoms(guardPc, new Set(state.preNonNegSyms || []));
+            if (isProvablyNonNegativeSmtInt(li.expr, bounds)) {
+              return { ok: true, value: { sort: 'Bool', expr: op === '<' ? 'false' : 'true' } };
+            }
+          }
           return { ok: true, value: { sort: 'Bool', expr: `(${op} ${li.expr} ${ri.expr})` } };
         }
 

@@ -21,7 +21,7 @@ import {
   createKernelRealizationFactory,
 } from '../kernel/index.mjs';
 import { compileIrToRustBinary } from '../codegen-rust/index.mjs';
-import { compileIrToPython, compileIrToTypeScript } from '../codegen-targets/index.mjs';
+import { compileIrToPython, compileIrToTypeScript, PYTHON_BIN } from '../codegen-targets/index.mjs';
 import { compileIrToWasm } from '../codegen-wasm/index.mjs';
 import {
   compileLinkedAuditVault,
@@ -131,7 +131,7 @@ export async function runChallenge01DoubleSpendStorm({ races = 500 } = {}) {
       enableSeatbelt: true,
     });
     const pyFactory = createSandboxedStdioRealization({
-      command: '/opt/homebrew/bin/python3',
+      command: PYTHON_BIN,
       args: ['-u', pyBuilt.pyPath],
       enableSeatbelt: true,
     });
@@ -491,7 +491,7 @@ export async function runChallenge02DecompressionBombAndTamper() {
       enableSeatbelt: true,
     });
     const pyCodec = createSandboxedStdioRealization({
-      command: '/opt/homebrew/bin/python3',
+      command: PYTHON_BIN,
       args: ['-u', pyBuilt.pyPath],
       enableSeatbelt: true,
     });

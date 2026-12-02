@@ -15,6 +15,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -99,7 +100,7 @@ export async function verifyPortableProofBundle(
     requirePinnedTrustRoot = false,
     recheckSolvers = true,
     z3Bin = resolveBinary([process.env.Z3_BIN, '/opt/homebrew/bin/z3', '/usr/bin/z3', 'z3']),
-    cvc5Bin = resolveBinary([process.env.CVC5_BIN, (process.env.CVC5_BIN || 'cvc5'), '/opt/homebrew/bin/cvc5', '/usr/bin/cvc5', 'cvc5']),
+    cvc5Bin = resolveBinary([process.env.CVC5_BIN, resolve(homedir(), '.local/bin/cvc5'), '/opt/homebrew/bin/cvc5', '/usr/bin/cvc5', 'cvc5']),
     timeoutMs = 5000,
   } = {},
 ) {

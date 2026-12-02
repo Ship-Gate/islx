@@ -146,6 +146,7 @@ export function extractStructuredTsParamSchema(rawSource) {
   return {
     fnName,
     paramSchemas,
+    numericInputsAreNumbers: !/:\s*(?:bigint|int)\b/.test(rawParamsBlock),
     cleanBody,
     cleanJsFunction,
   };
@@ -271,8 +272,10 @@ export function compileStructuredTsCandidate(rawSource) {
   const schema = extractStructuredTsParamSchema(rawSource);
   const tokens = tokenizeStructuredBody(schema.cleanBody);
   const stringLiteralsSeen = new Set();
+  const numberLiteralsSeen = new Set();
   for (const t of tokens) {
     if (t.type === 'str') stringLiteralsSeen.add(t.value);
+    if (t.type === 'num' && Number.isSafeInteger(Number(t.value))) numberLiteralsSeen.add(Number(t.value));
   }
 
   let pos = 0;
@@ -742,12 +745,11 @@ export function compileStructuredTsCandidate(rawSource) {
   const returnVal = evalStmts(bodyAst, initialEnv, []);
 
   // Build sandboxed concrete evaluator
-  const script = new vm.Script(`${schema.cleanJsFunction}\n__out = ${schema.fnName}(...__args);`);
+  const script = new vm.Script(`(${schema.cleanJsFunction}\n)(...JSON.parse(__args));`);
   function evaluateConcrete(structuredInputObj) {
     const args = schema.paramSchemas.map((p) => structuredInputObj[p.name]);
-    const ctx = vm.createContext({ Math, Number, String, Boolean, __args: args, __out: null });
-    script.runInContext(ctx, { timeout: 150 });
-    return ctx.__out;
+    const ctx = vm.createContext({ __args: JSON.stringify(args) }, { codeGeneration: { strings: false, wasm: false } });
+    return script.runInContext(ctx, { timeout: 150 });
   }
 
   // Reconstruct structured nested input `{ req: { role: 'admin', ... } }` from flat SMT model!
@@ -780,6 +782,8 @@ export function compileStructuredTsCandidate(rawSource) {
     smtDecls,
     enumConstraints,
     stringLiteralsSeen: [...stringLiteralsSeen],
+    numberLiteralsSeen: [...numberLiteralsSeen],
+    numericInputsAreNumbers: schema.numericInputsAreNumbers,
     returnVal,
     overflowHazardSmt: hazards.length === 0 ? 'false' : `(or ${hazards.join(' ')})`,
     evaluateConcrete,

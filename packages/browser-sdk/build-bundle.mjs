@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deterministic zero-dependency bundler producing `<islx-workspace>/site/play/islx-browser.bundle.js`.
+// Deterministic zero-dependency bundler producing `site/play/islx-browser.bundle.js`.
 // Strips/shims all `node:*` APIs and dynamic WholeStack file imports while preserving
 // 100% SHA-256 and canonicalGraph parity with Node.
 
@@ -11,7 +11,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
 const PACKAGES_DIR = resolve(REPO_ROOT, 'packages');
 const DEFAULT_OUT_FILE = resolve(REPO_ROOT, 'site', 'play', 'islx-browser.bundle.js');
-const ISL_PARSER_CANDIDATE = (process.env.ISL_PARSER_PATH || '');
+const ISL_PARSER_CANDIDATE = resolve(PACKAGES_DIR, 'core/vendor/isl-parser/index.mjs');
 
 const MODULE_ORDER = [
   'browser-sdk/sha256-pure.mjs',
@@ -23,6 +23,7 @@ const MODULE_ORDER = [
   'kernel/interpreter.mjs',
   'kernel/index.mjs',
   'core/isl-bridge.mjs',
+  'core/trust-root.mjs',
   'core/decisions.mjs',
   'core/graph.mjs',
   'core/challenger.mjs',
@@ -142,6 +143,27 @@ export function getIslCoreBridgeStatus() {
       /\.\.\.process\.env,/g,
       "...(typeof process !== 'undefined' && process.env ? process.env : {}),",
     );
+  }
+
+  if (relPath === 'core/trust-root.mjs') {
+    // trust-root and decisions import each other. Bundled modules evaluate in order, so this
+    // one binding is looked up when it is called instead of when the module loads.
+    src = src
+      .replace(/import \{ verifyDecisionApproval \} from '\.\/decisions\.mjs';\n/, '')
+      .replace(/\bverifyDecisionApproval\(/g, `${modVarName('core/decisions.mjs')}.verifyDecisionApproval(`);
+  }
+
+  if (relPath === 'codegen-targets/typescript.mjs') {
+    // There is no local tsc in the browser, and import.meta is unavailable in the bundle.
+    src = src.replace(
+      /const LOCAL_TSC_BIN[\s\S]*?export const TSC_BIN = resolveTscBin\(\);/,
+      "function resolveTscBin() { return 'tsc'; }\nexport const TSC_BIN = resolveTscBin();",
+    );
+  }
+
+  // The bundle runs as one classic script: any import.meta left here breaks it at load time.
+  if (src.includes('import.meta')) {
+    throw new Error(`${relPath}: import.meta survives bundling; add a transform for it in build-bundle.mjs`);
   }
 
   const exportedNames = new Map(); // exportedName -> localName

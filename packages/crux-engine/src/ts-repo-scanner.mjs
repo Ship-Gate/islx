@@ -18,6 +18,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parseCandidateFunction } from './candidate-compiler.mjs';
+import { listBuiltinIntentFamilies } from './intent-synthesizer.mjs';
 import { CRUX_SEVERITY } from './smt-crux-solver.mjs';
 
 /**
@@ -26,31 +27,45 @@ import { CRUX_SEVERITY } from './smt-crux-solver.mjs';
  */
 export function extractExportedFunctionsFromTs(fileSource) {
   const src = String(fileSource || '');
+  // Keep offsets while ignoring declarations and braces inside comments or quoted text.
+  const code = src.replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\r\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`/g,
+    (text) => text.replace(/[^\r\n]/g, ' '));
   const extracted = [];
-  const regex = /export\s+function\s+([A-Za-z0-9_$]+)\s*\(/g;
-  let match;
-
-  while ((match = regex.exec(src)) !== null) {
-    const startIdx = match.index;
-    const fnName = match[1];
-    let i = src.indexOf('{', match.index);
-    if (i === -1) continue;
+  const regex = /^[\t ]*(export\s+function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\()/gm;
+  const matchingEnd = (start, open, close) => {
     let depth = 0;
-    let endIdx = -1;
-    for (; i < src.length; i++) {
-      if (src[i] === '{') depth++;
-      else if (src[i] === '}') {
-        depth--;
-        if (depth === 0) {
-          endIdx = i + 1;
-          break;
-        }
+    for (let i = start; i < code.length; i++) {
+      if (code[i] === open) depth++;
+      if (code[i] === close && --depth === 0) return i + 1;
+    }
+    return -1;
+  };
+  const skipSpace = (start) => start + /^\s*/.exec(code.slice(start))[0].length;
+
+  let match;
+  while ((match = regex.exec(code)) !== null) {
+    const paramsEnd = matchingEnd(regex.lastIndex - 1, '(', ')');
+    if (paramsEnd === -1) continue;
+    let bodyStart = skipSpace(paramsEnd);
+    if (code[bodyStart] === ':') {
+      const typeStart = skipSpace(bodyStart + 1);
+      if (code[typeStart] === '{') {
+        const typeEnd = matchingEnd(typeStart, '{', '}');
+        if (typeEnd === -1) continue;
+        bodyStart = skipSpace(typeEnd);
+      } else {
+        const returnType = /^[^{};=\r\n]+/.exec(code.slice(typeStart));
+        if (!returnType) continue;
+        bodyStart = skipSpace(typeStart + returnType[0].length);
       }
     }
-    if (endIdx !== -1) {
-      const fnCode = src.slice(startIdx, endIdx).trim();
-      extracted.push({ fnName, code: fnCode });
-    }
+    if (code[bodyStart] !== '{') continue;
+    const bodyEnd = matchingEnd(bodyStart, '{', '}');
+    if (bodyEnd === -1) continue;
+    const start = match.index + match[0].length - match[1].length;
+    const line = src.slice(0, start).split('\n').length;
+    extracted.push({ fnName: match[2], code: src.slice(start, bodyEnd), line });
+    regex.lastIndex = bodyEnd;
   }
   return extracted;
 }
@@ -284,7 +299,8 @@ export function collectRepoSourceFiles(repoDir) {
 
   function walk(dir) {
     for (const entry of readdirSync(dir)) {
-      if (skipDirs.has(entry)) continue;
+      // Hidden dirs (.git, .claude worktree copies, .venv, .next) are never the repo's own source.
+      if (skipDirs.has(entry) || entry.startsWith('.')) continue;
       const full = join(dir, entry);
       const st = statSync(full);
       if (st.isDirectory()) {
@@ -373,6 +389,126 @@ export function calculateWindowRefundCents(paidCents: number, daysSincePurchase:
   };
 }
 
+function repoSessionOptions(fnName, spec) {
+  return {
+    intent: spec.questionTitle,
+    domainName: `Repo_${fnName}`,
+    behaviorName: fnName,
+    exportFnName: fnName,
+    domainSeverityHint: spec.domainSeverityHint,
+    unmodeledDimensions: spec.unmodeledDimensions,
+    safetySpec: spec.safetySpec,
+    candidates: spec.candidates,
+  };
+}
+
+const PROMPT_STOPWORDS = new Set(
+  'the and for with add new can should when from into that this are our all any per not its has have get set use make let allow support change update fix implement function export return number string boolean const async src lib index user'.split(' '),
+);
+
+// camelCase / snake_case / paths -> lowercase words, trailing plural "s" dropped.
+function promptWords(text) {
+  return String(text)
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .map((w) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w))
+    .filter((w) => w.length >= 3 && !PROMPT_STOPWORDS.has(w));
+}
+
+/**
+ * `islx crux "<prompt>"` on an existing repo: finds the exported functions the prompt is about and
+ * runs Spec-by-Disagreement on them, so the cruxes describe this code rather than a generic template.
+ * Falls back to the builtin intent templates (disclosed via `source` + `warning`) when nothing matches.
+ */
+export async function discoverRepoCruxesForIntent({
+  intent,
+  repoDir,
+  startSessionFn,
+  fnName = null,
+  limit = 3,
+} = {}) {
+  const root = resolve(repoDir);
+  const terms = new Set(promptWords(intent));
+  // ponytail: keyword overlap with path + signature; add an embedding/LLM ranker if prompts rarely share words with identifiers.
+  const ranked = [];
+  for (const absFile of collectRepoSourceFiles(root)) {
+    const relPath = relative(root, absFile);
+    for (const fn of extractExportedFunctionsFromTs(readFileSync(absFile, 'utf8'))) {
+      if (fnName && fn.fnName !== fnName) continue;
+      const signature = fn.code.slice(0, fn.code.indexOf('{'));
+      const matchedTerms = [...new Set(promptWords(`${relPath} ${signature}`).filter((w) => terms.has(w)))];
+      if (matchedTerms.length || fnName) ranked.push({ relPath, fn, matchedTerms });
+    }
+  }
+  ranked.sort((a, b) => b.matchedTerms.length - a.matchedTerms.length);
+
+  const matches = [];
+  const skipped = [];
+  for (const { relPath, fn, matchedTerms } of ranked) {
+    if (matches.length >= limit) break;
+    const itemId = `${relPath}::${fn.fnName}`;
+    let spec;
+    try {
+      spec = synthesizeCounterfactualChallengersForTsFunction(fn.fnName, fn.code, relPath);
+    } catch (err) {
+      skipped.push({ itemId, reason: err?.message || String(err) });
+      continue;
+    }
+    if (spec.candidates.length < 2) {
+      skipped.push({ itemId, reason: 'no competing interpretation synthesized' });
+      continue;
+    }
+    const session = await startSessionFn(repoSessionOptions(fn.fnName, spec));
+    matches.push({
+      itemId,
+      filePath: relPath,
+      fnName: fn.fnName,
+      matchedTerms,
+      questionTitle: spec.questionTitle,
+      session,
+      snapshot: session.getStateSnapshot(),
+    });
+  }
+
+  if (matches.length === 0) {
+    const lower = String(intent).toLowerCase();
+    const templateFits =
+      !fnName && listBuiltinIntentFamilies().some((f) => f.keywords.some((kw) => lower.includes(kw)));
+    if (!templateFits) {
+      return {
+        repoRoot: root,
+        source: 'none',
+        warning: `No modelable exported function in ${root} matched the prompt and no builtin template fits it; point at a function with --fn <name>.`,
+        matches: [],
+        skipped,
+        cruxes: [],
+      };
+    }
+    const session = await startSessionFn({ intent });
+    const snapshot = session.getStateSnapshot();
+    return {
+      repoRoot: root,
+      source: 'builtin-template',
+      warning: `No modelable exported function in ${root} matched the prompt; these cruxes come from the generic "${snapshot.familyId}" template, not your code.`,
+      matches: [{ itemId: `template:${snapshot.familyId}`, questionTitle: intent, matchedTerms: [], session, snapshot }],
+      skipped,
+      cruxes: snapshot.cruxes.slice(0, limit).map((c) => ({ itemId: `template:${snapshot.familyId}`, ...c })),
+    };
+  }
+
+  // Round-robin: each matched function's best crux first, in relevance order.
+  const cruxes = matches
+    .flatMap((m, mi) =>
+      m.snapshot.cruxes.map((c, ci) => ({ mi, ci, crux: { itemId: m.itemId, question: m.questionTitle, ...c } })),
+    )
+    .sort((a, b) => a.ci - b.ci || a.mi - b.mi)
+    .slice(0, limit)
+    .map((x) => x.crux);
+
+  return { repoRoot: root, source: 'repo', warning: null, matches, skipped, cruxes };
+}
+
 /**
  * Scans a TypeScript / JavaScript repository and discovers all unresolved behavioral cruxes.
  */
@@ -396,16 +532,7 @@ export async function scanTypeScriptRepo(repoDir, { startSessionFn } = {}) {
       if (spec.candidates.length < 2) continue;
 
       if (typeof startSessionFn === 'function') {
-        const session = await startSessionFn({
-          intent: spec.questionTitle,
-          domainName: `Repo_${fn.fnName}`,
-          behaviorName: fn.fnName,
-          exportFnName: fn.fnName,
-          domainSeverityHint: spec.domainSeverityHint,
-          unmodeledDimensions: spec.unmodeledDimensions,
-          safetySpec: spec.safetySpec,
-          candidates: spec.candidates,
-        });
+        const session = await startSessionFn(repoSessionOptions(fn.fnName, spec));
         const snap = session.getStateSnapshot();
         if (snap.cruxes.length > 0) {
           items.push({

@@ -59,6 +59,7 @@ export {
   collectRepoSourceFiles,
   createSampleCommerceTsRepo,
   scanTypeScriptRepo,
+  discoverRepoCruxesForIntent,
 } from './ts-repo-scanner.mjs';
 
 export {
@@ -88,6 +89,7 @@ export {
   loadCruxLocksAtGitRef,
   generateGitBranchPrReceipt,
   discoverCrossFilePipelines,
+  listConcurrentWorktreeBranches,
   verifyGitConcurrentBranchMerge,
 } from './git-vcs-bridge.mjs';
 

@@ -22,10 +22,13 @@
 import { randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { commercialVicAvailable } from '../src/post-diff-pr.mjs';
 import {
+  discoverRepoCruxesForIntent,
   generateGitBranchPrReceipt,
   generatePostDiffPrReceipt,
   importAndVerifyCapabilityPackage,
+  listConcurrentWorktreeBranches,
   proveInductiveInvariantUnbounded,
   proveUnboundedProtocolBisimulation,
   resynthesizeFromUpdatedLaws,
@@ -38,6 +41,10 @@ import {
   xraySingleDraftForSilentDecisions,
 } from '../src/index.mjs';
 
+const vicRegistryProperties = commercialVicAvailable() ? {
+  vicRegistryDir: { type: 'string', description: 'Commercial registry for approved, dual-SMT-proven capabilities.' },
+} : {};
+
 export const CRUX_MCP_TOOLS = Object.freeze([
   {
     name: 'crux_discover',
@@ -47,6 +54,12 @@ export const CRUX_MCP_TOOLS = Object.freeze([
       type: 'object',
       properties: {
         intent: { type: 'string', description: 'Natural-language task or requirement prompt.' },
+        repoDir: {
+          type: 'string',
+          description:
+            'Existing repo to ground the prompt in: cruxes come from the exported functions the prompt is about. Each crux carries the sessionId to pass to crux_resolve.',
+        },
+        fnName: { type: 'string', description: 'With repoDir: restrict to this exported function.' },
         familyId: { type: 'string', description: 'Optional built-in domain family override.' },
         candidates: {
           type: 'array',
@@ -102,7 +115,7 @@ export const CRUX_MCP_TOOLS = Object.freeze([
   {
     name: 'crux_pr_receipt',
     description:
-      'Replace an unreadable multi-file agent syntax diff with a signed Behavioral + Authority Delta receipt, and automatically promote approved SHIP capabilities into VIC.',
+      'Create a signed receipt for behavior and authority changes across a source diff.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -113,7 +126,7 @@ export const CRUX_MCP_TOOLS = Object.freeze([
         cruxLocks: { type: 'array', items: { type: 'object' } },
         allowedAuthorityAdditions: { type: 'array', items: { type: 'string' } },
         approvedBy: { type: 'string' },
-        vicRegistryDir: { type: 'string' },
+        ...vicRegistryProperties,
       },
       required: ['baseFiles', 'headFiles'],
     },
@@ -168,7 +181,13 @@ export const CRUX_MCP_TOOLS = Object.freeze([
         baseRef: { type: 'string' },
         headRef: { type: 'string' },
         approvedBy: { type: 'string' },
-        vicRegistryDir: { type: 'string' },
+        allowedAuthorityAdditions: { type: 'array', items: { type: 'string' } },
+        ...vicRegistryProperties,
+        concurrentRefs: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Branches to merge-guard against. Default: every other git worktree branch.',
+        },
       },
       required: ['repoRoot'],
     },
@@ -285,6 +304,34 @@ export function createCruxMcpHandler() {
   async function handleToolCall(name, args = {}) {
     switch (name) {
       case 'crux_discover': {
+        if (args.repoDir) {
+          const found = await discoverRepoCruxesForIntent({
+            intent: args.intent,
+            repoDir: args.repoDir,
+            fnName: args.fnName || null,
+            startSessionFn: startCruxSession,
+          });
+          const sessionIdByItem = new Map();
+          for (const m of found.matches) {
+            const sessionId = `crux_sess_${randomUUID().slice(0, 8)}`;
+            activeSessions.set(sessionId, m.session);
+            sessionIdByItem.set(m.itemId, sessionId);
+          }
+          return {
+            source: found.source,
+            warning: found.warning,
+            repoRoot: found.repoRoot,
+            matchedFunctions: found.matches.map((m) => ({
+              sessionId: sessionIdByItem.get(m.itemId),
+              itemId: m.itemId,
+              matchedTerms: m.matchedTerms,
+              question: m.questionTitle,
+              completenessBoundary: m.snapshot.completenessBoundary,
+            })),
+            skipped: found.skipped,
+            cruxes: found.cruxes.map((c) => ({ sessionId: sessionIdByItem.get(c.itemId), ...c })),
+          };
+        }
         const session = await startCruxSession({
           intent: args.intent,
           familyId: args.familyId || null,
@@ -371,7 +418,10 @@ export function createCruxMcpHandler() {
       }
 
       case 'crux_git_pr': {
-        return await generateGitBranchPrReceipt(args);
+        const concurrentRefs =
+          args.concurrentRefs ??
+          listConcurrentWorktreeBranches(args.repoRoot, [args.headRef || 'HEAD', args.baseRef || 'main']);
+        return await generateGitBranchPrReceipt({ ...args, concurrentRefs });
       }
 
       case 'crux_git_merge_guard': {

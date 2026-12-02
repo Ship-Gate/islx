@@ -653,6 +653,7 @@ export function listBuiltinIntentFamilies() {
   return BUILTIN_INTENT_CATALOG.map((item) => ({
     familyId: item.familyId,
     title: item.title,
+    keywords: item.keywords,
     defaultIntent: item.defaultIntent,
     candidateCount: item.candidates.length,
     paramNames: Object.keys(item.paramDocs),

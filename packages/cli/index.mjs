@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, extname, join, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import {
@@ -16,6 +17,8 @@ import {
   compileDecisions,
   compileIslxSpec,
   generateOwnerKeyPair,
+  getIslCoreBridgeStatus,
+  getKernelBridgeStatus,
   runChallenger,
   signDecisionApproval,
   verifyDecisionApproval,
@@ -61,8 +64,9 @@ import {
   createKernelRealizationFactory,
   linkCapabilities,
 } from '../kernel/index.mjs';
-import { compileIrToRustBinary } from '../codegen-rust/index.mjs';
-import { compileIrToPython, compileIrToTypeScript } from '../codegen-targets/index.mjs';
+import { compileIrToRustBinary, resolveRustcBin } from '../codegen-rust/index.mjs';
+import { compileIrToPython, compileIrToTypeScript, PYTHON_BIN } from '../codegen-targets/index.mjs';
+import { TSC_BIN } from '../codegen-targets/typescript.mjs';
 import { compileIrToWasm } from '../codegen-wasm/index.mjs';
 import {
   compileLinkedAuditVault,
@@ -70,6 +74,8 @@ import {
   measureCompoundingReuse,
   verifyCapabilityEnvelope,
 } from '../forge/index.mjs';
+import { printCliHelp, unknownCommand } from './help.mjs';
+import { findProject, initProject, runTestCases } from './project.mjs';
 
 const CLI_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(CLI_DIR, '../..');
@@ -86,6 +92,39 @@ const DEFAULT_WASM_SPEC_PATH = join(REPO_ROOT, 'examples', 'wasm-kernels.islx');
 const DEFAULT_PATCH_V2_PATH = join(REPO_ROOT, 'examples', 'patch-policy-v2.json');
 const DEFAULT_PATCH_UNAUTH_PATH = join(REPO_ROOT, 'examples', 'patch-unauthorized.json');
 const DEFAULT_CLEANROOM_DIR = join(REPO_ROOT, 'resurrection-cleanroom');
+
+// Commands that need a package some distributions leave out (the open-source build omits these).
+export const COMMAND_REQUIRES = new Map([
+  ['prove', 'packages/prover-smt'],
+  ['absorb', 'packages/absorb'],
+  ['resurrect', 'packages/benchmark'],
+  ['yield', 'packages/benchmark'],
+  ['study-4arm', 'packages/benchmark'],
+  ['study-review', 'packages/benchmark'],
+  ['jargonaut', 'packages/integrations'],
+  ['wholestack', 'packages/integrations'],
+  ['dogfood', 'packages/dogfood'],
+  ['crux', 'packages/crux-engine'],
+  ['pr', 'packages/crux-engine'],
+]);
+
+function commandAvailable(command) {
+  const required = COMMAND_REQUIRES.get(command);
+  return !required || existsSync(join(REPO_ROOT, required));
+}
+
+// Optional external tools and where to get them, to explain a bare "spawnSync <tool> ENOENT".
+const TOOL_INSTALL_HINTS = new Map([
+  ['tsc', 'TypeScript (npm install -g typescript)'],
+  ['rustc', 'Rust (https://rustup.rs)'],
+  ['python3', 'Python 3 (https://www.python.org/downloads/)'],
+]);
+
+function withMissingToolHint(message) {
+  const tool = basename(message.match(/spawn(?:Sync)? (\S+) ENOENT/)?.[1] ?? '');
+  const hint = TOOL_INSTALL_HINTS.get(tool);
+  return hint ? `${message}\n  "${tool}" was not found on this machine. Install ${hint} and try again.` : message;
+}
 
 const VALUE_FLAGS = new Set([
   '--decisions',
@@ -117,21 +156,29 @@ const VALUE_FLAGS = new Set([
   '--portable-proof',
   '--trust-root',
   '--migration-lock',
+  '--cases',
+  '--match',
 ]);
 
 function parseArgs(argv) {
   const positionals = [];
-  const flags = {};
+  const flags = Object.create(null);
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i];
-    if (token === '-h' || token === '--help') {
+    if (token === '--') {
+      positionals.push(...argv.slice(i + 1));
+      break;
+    } else if (token === '-h' || token === '--help') {
       flags.help = true;
+    } else if (token === '-V' || token === '--version') {
+      flags.version = true;
     } else if (token.startsWith('--')) {
       const eqIdx = token.indexOf('=');
       if (eqIdx !== -1) {
         const key = token.slice(2, eqIdx);
         flags[key] = token.slice(eqIdx + 1);
-      } else if (VALUE_FLAGS.has(token) && i + 1 < argv.length) {
+      } else if (VALUE_FLAGS.has(token) && argv[i + 1] !== undefined &&
+                 !argv[i + 1].startsWith('--') && !['-h', '-V'].includes(argv[i + 1])) {
         flags[token.slice(2)] = argv[++i];
       } else {
         flags[token.slice(2)] = true;
@@ -208,54 +255,87 @@ function printOutput(io, data, jsonMode) {
   }
 }
 
-function printHelp(io) {
-  io.log(`islx — ISLX CLI (DEVELOPMENT ONLY / NO_SHIP)
+function optionValue(flags, name) {
+  const value = flags[name];
+  if (value !== undefined && (typeof value !== 'string' || !value.trim())) {
+    throw new Error(`--${name} needs a value. See "islx <command> --help".`);
+  }
+  return value;
+}
 
-Usage:
-  islx check <file.islx> [--decisions file.json] [--approvals file.json] [--json]
-  islx decisions <file.islx> [--decisions file.json] [--strict] [--json]
-  islx challenge <file.islx> [--decisions file.json] [--json]
-  islx worlds [--seeds 1000] [--durable] [--file file.islx] [--decisions file.json] [--json]
-  islx lens [--out dir] [--file file.islx] [--decisions file.json] [--seeds 64] [--json]
-  islx diff <before.islx> <after-patch.json> [--decisions file.json] [--json]
-  islx replay <capsule.json> [--realization name] [--json]
-  islx genesis [--seeds 1000] [--out artifacts] [--durable] [--json]
-  islx codec [--seeds 500] [--file file.islx] [--decisions file.json] [--cmd "..."] [--out dir] [--json]
-  islx harden [--seeds 1000] [--json]
-  islx resurrect [--domain transfer|codec|vm|all] [--dir dir] [--lang python|rust|ts] [--seeds 500] [--heldout 1000] [--json]
-  islx run <file.islx> [--method fnName] [--params '{"k":1}'] [--decisions file.json] [--json]
-  islx build <file.islx> [--targets rust,typescript,python] [--out build] [--decisions file.json] [--json]
-  islx vm [--programs 500] [--file examples/vm.islx] [--decisions examples/vm-decisions.json] [--json]
-  islx interop [--seeds 500] [--file examples/codec.islx] [--decisions examples/codec-decisions.json] [--json]
-  islx yield [--out dir] [--json]
-  islx review-corpus [--seed 2026] [--out dir] [--json]
-  islx forge [--out dir] [--json]
-  islx wasm [--file examples/wasm-kernels.islx] [--out file.wasm] [--json]
-  islx kv [--seeds 100] [--mode v1|v2-patch] [--file examples/kv-reference.islx] [--decisions examples/kv-decisions.json] [--json]
-  islx vault [--json]
-  islx study-4arm [--dir live-4arm] [--out file.json] [--json]
-  islx study-review [--dir live-4arm/review-outputs] [--seed 2026] [--out file.json] [--json]
-  islx play [--port 4173] [--check] [--json]
-  islx absorb <file.ts|.py|.rs> [--lock-recommended] [--decisions file.json] [--out dir] [--targets rust,typescript,python,wasm] [--json]
-  islx mcp [--print-config [--client claude-code|cursor|claude-desktop|antigravity|codex]] [--write-config path] [--json]
-  islx prove [<file.islx>] [--decisions file.json] [--timeout 5000] [--json]
-  islx evm [<file.islx>] [--upgrade after.islx] [--decisions file.json] [--after-decisions file.json] [--owner-approved] [--out file.sol] [--json]
-  islx jargonaut [<file.islx>] [--decisions file.json] [--ability-id id] [--sign] [--out dir] [--json]
-  islx wholestack [<file.islx>] [--decisions file.json] [--out dir] [--json]
-  islx scale-review [--dir scale-review] [--seed 2027] [--out file.json] [--json]
-  islx dogfood [--json]
-  islx lsp [--check] [--json]
-  islx gate [<before.islx>] [<after.islx>] [--owner-approved] [--evm-upgrade] [--decisions file.json] [--approvals file.json] [--trust-root file.json] [--migration-lock file.json] [--comment-out file] [--no-smt] [--json]
-  islx repair <file.islx> [--decisions file.json] [--baseline before.islx] [--portable-proof out.json] [--json]
-  islx falsify [--json]
-`);
+function projectInput(file, flags, { allowExample = false, project = file ? null : findProject() } = {}) {
+  if (!file && !project && !allowExample) {
+    throw new Error('No ISLX project found. Run "islx init" or pass a .islx file.');
+  }
+  const decisions = optionValue(flags, 'decisions');
+  const resolvedFlags = project?.decisions && decisions === undefined
+    ? { ...flags, decisions: project.decisions }
+    : flags;
+  return { file: file || project?.source, flags: resolvedFlags, project };
+}
+
+function readCliManifest() {
+  return readJsonFile(join(REPO_ROOT, 'package.json'), 'CLI manifest');
+}
+
+function handleInit(args, flags, io) {
+  if (args.length > 1) throw new Error('Usage: islx init [directory] [--json]');
+  const report = initProject(args[0]);
+  if (flags.json) {
+    printOutput(io, { ok: true, ...report }, true);
+  } else {
+    const path = args[0] && isAbsolute(args[0])
+      ? report.directory
+      : relative(process.cwd(), report.directory) || '.';
+    io.log(`Created an ISLX project in ${path === '.' ? 'the current directory' : path}.`);
+    io.log(path === '.' ? 'Run:' : `From ${path}, run:`);
+    io.log('  islx test\n  islx run add 19 23\n  islx build');
+  }
+  return 0;
+}
+
+async function handleDoctor(flags, io) {
+  const hasProver = commandAvailable('prove');
+  const core = {
+    parser: getIslCoreBridgeStatus().available,
+    kernel: getKernelBridgeStatus().available,
+    wasm: typeof WebAssembly === 'object',
+  };
+  const optional = Object.fromEntries([
+    ['rustc', resolveRustcBin()],
+    ['tsc', TSC_BIN],
+    ['python3', PYTHON_BIN],
+  ].map(([name, binary]) => {
+    const result = spawnSync(binary, ['--version'], { encoding: 'utf8', timeout: 2000 });
+    return [name, result.status === 0 ? (result.stdout || result.stderr).trim() : null];
+  }));
+  if (hasProver) {
+    const { detectSmtSolvers } = await import('../prover-smt/solvers.mjs');
+    const solvers = detectSmtSolvers();
+    optional.z3 = solvers.z3Version;
+    optional.cvc5 = solvers.cvc5Version;
+  }
+
+  const ok = Object.values(core).every(Boolean);
+  const report = { ok, version: readCliManifest().version, node: process.versions.node, core, optional };
+  if (flags.json) {
+    printOutput(io, report, true);
+  } else {
+    io.log(`ISLX ${report.version} on Node ${report.node}`);
+    for (const [component, ready] of Object.entries(core)) io.log(`  ${component.padEnd(8)} ${ready ? 'ready' : 'unavailable'}`);
+    io.log('Optional tools');
+    for (const [tool, version] of Object.entries(optional)) io.log(`  ${tool.padEnd(8)} ${version || 'missing'}`);
+    if (hasProver) io.log('Use Z3 and cvc5 for "islx prove".');
+    io.log('Rust, TypeScript, and Python builds use their own toolchains.');
+  }
+  return ok ? 0 : 1;
 }
 
 async function handleCheck(args, flags, io) {
-  const filePath = args[0];
-  if (!filePath) throw new Error('Usage: islx check <file.islx> [--decisions file.json]');
+  const { file: filePath, flags: selectedFlags } = projectInput(args[0], flags);
   const { abs, text } = readTextFile(filePath, 'Specification');
-  const decisions = loadDecisionsFlag(flags, false);
+  const decisions = loadDecisionsFlag(selectedFlags, false);
+  optionValue(flags, 'approvals');
   const approvals = loadApprovalsFlag(flags);
   const res = compileIslxSpec(text, { decisions, approvals, filename: abs });
   const gate = res.canonicalGraph
@@ -1065,7 +1145,7 @@ function discoverResurrectionCandidates(baseDir, domainFilter, langFilter) {
         const pyDir = join(candidatesRoot, 'python');
         const pyPath = join(pyDir, `${fileStem}.py`);
         if (existsSync(pyPath)) {
-          candidates.push({ domain: dom, language: 'python', dir: pyDir, command: '/opt/homebrew/bin/python3', args: ['-u', pyPath] });
+          candidates.push({ domain: dom, language: 'python', dir: pyDir, command: PYTHON_BIN, args: ['-u', pyPath] });
         }
       } else if (lang === 'rust') {
         const rsDir = join(candidatesRoot, 'rust');
@@ -1300,7 +1380,7 @@ function buildMultiTargetArtifacts(programIr, targets, outDir, stem = 'islx_app'
     } else if (target === 'python' || target === 'py') {
       const p = compileIrToPython(programIr, { outDir, fileStem: `${stem}_py` });
       if (!p.ok) throw new Error(`Python compile failed: ${JSON.stringify(p.errors)}`);
-      built.python = { ...p, command: '/opt/homebrew/bin/python3', args: ['-u', p.pyPath] };
+      built.python = { ...p, command: PYTHON_BIN, args: ['-u', p.pyPath] };
     } else {
       throw new Error(`Unknown build target "${target}". Expected rust, typescript, or python.`);
     }
@@ -1326,23 +1406,92 @@ function buildWorldRealizationsWithTargets(programIr, builtTargets, cwd) {
   return { realizations, disposables };
 }
 
+async function handleTest(args, flags, io) {
+  if (args.length > 1) throw new Error('Usage: islx test [file.islx] [--cases file.json] [--match text]');
+  const { file, flags: selectedFlags, project } = projectInput(args[0], flags);
+  const { abs, programIr } = await compileProgramFromIslxFile(file, selectedFlags);
+  const defaultCases = join(dirname(abs), `${basename(abs, extname(abs))}.test.json`);
+  const casesFile = resolve(optionValue(flags, 'cases') ?? project?.tests ?? defaultCases);
+  const report = await runTestCases(programIr, casesFile, optionValue(flags, 'match'));
+  if (flags.json) {
+    printOutput(io, { ...report, file: abs, casesFile }, true);
+  } else {
+    for (const result of report.results) {
+      io.log(`  ${result.ok ? 'PASS' : 'FAIL'}  ${result.name}`);
+      if (!result.ok) {
+        const expected = result.expectedError
+          ? `an error containing ${JSON.stringify(result.expectedError)}`
+          : JSON.stringify(result.expected);
+        io.log(`        Expected ${expected}`);
+        io.log(`        Received ${result.error ?? JSON.stringify(result.actual)}`);
+      }
+    }
+    io.log(`${report.passed} passed, ${report.failed} failed`);
+  }
+  return report.ok ? 0 : 1;
+}
+
+function parseRunArgument(value) {
+  if (/^-?\d+$/.test(value) && !Number.isSafeInteger(Number(value))) return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
 async function handleRun(args, flags, io) {
-  const filePath = args[0];
-  if (!filePath) throw new Error('Usage: islx run <file.islx> [--method fnName] [--params JSON]');
-  const { abs, programIr, irHash } = await compileProgramFromIslxFile(filePath, flags);
+  const first = args[0];
+  const shorthand = first && /^[A-Za-z_][A-Za-z0-9_]*$/.test(first) && !existsSync(resolve(first));
+  const project = !first || shorthand ? findProject() : null;
+  const projectMethod = project && shorthand ? first : null;
+  const input = projectInput(projectMethod ? undefined : first, flags, { project });
+  const methodFlag = optionValue(flags, 'method');
+  const paramsFlag = optionValue(flags, 'params');
+  if (projectMethod && methodFlag) throw new Error('Give the function name once, as a positional argument or with --method.');
+  if (projectMethod && args.length > 1 && paramsFlag) {
+    throw new Error('Use positional arguments or --params, one input form at a time.');
+  }
+
+  const { abs, programIr, irHash } = await compileProgramFromIslxFile(input.file, input.flags);
   const exportedFns = (programIr.functions || []).filter((f) => f.exported);
-  const method = typeof flags.method === 'string'
-    ? flags.method
-    : exportedFns[0]?.name;
+  const method = projectMethod ?? methodFlag ?? exportedFns[0]?.name;
   if (!method) {
     throw new Error(`No exported function found in ${abs}`);
   }
-  const params = typeof flags.params === 'string' ? JSON.parse(flags.params) : undefined;
+  const fn = exportedFns.find((candidate) => candidate.name === method);
+  if (!fn && (projectMethod || !['ping', 'reset'].includes(method))) {
+    const choices = exportedFns.map(({ name, params }) => `${name}(${params.join(', ')})`);
+    throw new Error(`Unknown exported function "${method}". Available: ${choices.join(', ') || 'none'}.`);
+  }
+  const positionalArgs = projectMethod && !paramsFlag ? args.slice(1).map(parseRunArgument) : null;
+  const parameterNames = fn?.params || [];
+  if (positionalArgs && positionalArgs.length !== parameterNames.length) {
+    throw new Error(`${method}(${parameterNames.join(', ')}) expects ${parameterNames.length} argument(s), got ${positionalArgs.length}.`);
+  }
+  let params;
+  if (paramsFlag) {
+    try {
+      params = JSON.parse(paramsFlag);
+    } catch (error) {
+      throw new Error(`Invalid JSON for --params: ${error.message}`);
+    }
+  }
+  const missing = Array.isArray(params)
+    ? parameterNames.slice(params.length)
+    : params && typeof params === 'object' && parameterNames.length > 1
+      ? parameterNames.filter((name) => !Object.hasOwn(params, name))
+      : [];
+  if (missing.length > 0) {
+    throw new Error(`${method}(${parameterNames.join(', ')}) needs argument(s): ${missing.join(', ')}. Pass them with --params.`);
+  }
   const inst = createKernelInstance(programIr);
   await inst.reset({});
-  const result = await inst.call(method, params);
+  const result = positionalArgs ? await inst.callArgs(method, positionalArgs) : await inst.call(method, params);
   if (flags.json) {
     printOutput(io, { ok: true, file: abs, domain: programIr.domain, irHash, method, result }, true);
+  } else if (projectMethod) {
+    io.log(typeof result === 'bigint' ? String(result) : stringifyJsonSafe(result));
   } else {
     io.log(`ISLX Run (${programIr.domain}.${method}, irHash=${irHash.slice(0, 12)}):`);
     io.log(stringifyJsonSafe(result));
@@ -1350,25 +1499,47 @@ async function handleRun(args, flags, io) {
   return result?.ok === false ? 1 : 0;
 }
 
+const BUILD_TARGETS = new Map([
+  ['wasm', 'wasm'],
+  ['rust', 'rust'], ['rs', 'rust'],
+  ['typescript', 'typescript'], ['ts', 'typescript'],
+  ['python', 'python'], ['py', 'python'],
+]);
+
 async function handleBuild(args, flags, io) {
-  const filePath = args[0];
-  if (!filePath) throw new Error('Usage: islx build <file.islx> [--targets rust,typescript,python] [--out build]');
-  const { abs, programIr, irHash } = await compileProgramFromIslxFile(filePath, flags);
-  const targets = String(flags.targets || 'rust,typescript,python')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  const outDir = resolve(process.cwd(), typeof flags.out === 'string' ? flags.out : 'build');
+  const { file, flags: selectedFlags, project } = projectInput(args[0], flags);
+  const requestedTargets = optionValue(flags, 'targets')?.split(',') ??
+    project?.targets ?? ['rust', 'typescript', 'python'];
+  const targets = new Set(requestedTargets.map((target) => target.trim().toLowerCase()).filter(Boolean).map((name) => {
+    const target = BUILD_TARGETS.get(name);
+    if (!target) throw new Error(`Unknown build target "${name}". Choose wasm, rust, typescript, or python.`);
+    return target;
+  }));
+  if (!targets.size) throw new Error('Give at least one build target.');
+  const outDir = resolve(optionValue(flags, 'out') ?? project?.outDir ?? 'build');
+  const { abs, programIr, irHash } = await compileProgramFromIslxFile(file, selectedFlags);
   const stem = basename(abs, '.islx').replace(/[^A-Za-z0-9_]/g, '_') || 'islx_app';
-  const built = buildMultiTargetArtifacts(programIr, targets, outDir, stem);
+  const built = {};
+  for (const target of targets) {
+    if (target === 'wasm') {
+      mkdirSync(outDir, { recursive: true });
+      const wasm = await compileIrToWasm(programIr, { outFile: join(outDir, `${stem}.wasm`) });
+      if (!wasm.ok || !wasm.valid) throw new Error(`WebAssembly build failed: ${JSON.stringify(wasm.errors)}`);
+      built.wasm = { outFile: wasm.outFile, byteLength: wasm.wasmBytes.length, compileMs: wasm.compileMs };
+    } else {
+      Object.assign(built, buildMultiTargetArtifacts(programIr, [target], outDir, stem));
+    }
+  }
 
   if (flags.json) {
     printOutput(io, { ok: true, file: abs, domain: programIr.domain, irHash, outDir, targets: built }, true);
   } else {
-    io.log(`ISLX Build (${programIr.domain}, irHash=${irHash}) -> ${outDir}:`);
+    io.log(project ? `Built ${programIr.domain}` : `ISLX Build (${programIr.domain}, irHash=${irHash}) -> ${outDir}:`);
     for (const [lang, info] of Object.entries(built)) {
-      const artifact = info.binaryPath || info.mjsPath || info.pyPath;
-      io.log(`  - ${lang}: ${artifact} (${info.compileMs}ms)`);
+      const artifact = info.outFile || info.binaryPath || info.mjsPath || info.pyPath;
+      io.log(project
+        ? `  ${lang.padEnd(12)} ${relative(process.cwd(), artifact)}`
+        : `  - ${lang}: ${artifact} (${info.compileMs}ms)`);
     }
   }
   return 0;
@@ -1988,9 +2159,29 @@ async function handleMcp(flags, io) {
   return 0;
 }
 
+function proofReplay(obligation, exports) {
+  const { fn, counterexample, source, kind, tier, approximated } = obligation;
+  const params = exports.get(fn);
+  if (source !== 'function-body' || kind !== 'postcondition' || tier !== 'FALSIFIED_SMT' ||
+      approximated || !params || !counterexample || Object.keys(counterexample).length !== params.length) {
+    return null;
+  }
+  const args = params.map((name, index) => counterexample[`param_${name}__${index}`]);
+  if (!args.every((value) => Number.isSafeInteger(value) || (typeof value === 'string' && /^-?\d+$/.test(value)))) {
+    return null;
+  }
+  return `islx run ${fn}${args.length ? ` ${args.join(' ')}` : ''}`;
+}
+
 async function handleProve(args, flags, io) {
-  const { abs, text, decisions } = await resolveSpecAndDecisions(args[0], flags);
-  const timeoutMs = flags.timeout !== undefined && flags.timeout !== true ? Number(flags.timeout) : 5000;
+  const input = projectInput(args[0] || optionValue(flags, 'file'), flags, { allowExample: true });
+  const timeoutMs = Number(optionValue(flags, 'timeout') ?? 5000);
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
+    throw new Error('--timeout needs a positive number of milliseconds within the Node timer range.');
+  }
+  const { abs, text, decisions } = input.project
+    ? { ...readTextFile(input.file, 'Specification'), decisions: loadDecisionsFlag(input.flags, false) }
+    : await resolveSpecAndDecisions(input.file, input.flags);
   const { proveIslxSourceSmt } = await import('../prover-smt/index.mjs');
   const report = await proveIslxSourceSmt(text, { decisions, timeoutMs, filename: abs });
 
@@ -1999,9 +2190,19 @@ async function handleProve(args, flags, io) {
   } else {
     io.log(`ISLX Dual-SMT Prover (${report.domain ?? 'n/a'}): ${report.tier}`);
     io.log(`  Solvers: Z3 ${report.solvers?.z3Version ?? 'missing'} + cvc5 ${report.solvers?.cvc5Version ?? 'missing'}`);
+    if (!report.solvers?.z3Version || !report.solvers?.cvc5Version) {
+      io.log('  Both solvers are needed. Install z3 (https://github.com/Z3Prover/z3) and cvc5 (https://cvc5.github.io),');
+      io.log('  then put them on PATH or set Z3_PATH / CVC5_PATH.');
+    }
     io.log(`  Obligations: ${report.provenCount}/${report.totalObligations} proven | Falsified: ${report.falsifiedCount} | Disagreement: ${report.disagreementCount} (${report.elapsedMs}ms)`);
     const fb = report.functionBodies;
     if (fb) {
+      const replayExports = new Map(input.project && report.falsifiedCount > 0
+        ? (compileExecutableIslx(text).programIr?.functions || [])
+            .filter(({ exported, name }) => exported && !['ping', 'reset'].includes(name) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+            .map(({ name, params }) => [name, params])
+        : []);
+      const printedReplays = new Set();
       io.log(`  Function bodies: ${fb.verified.length} verified, ${fb.unsupported.length} unsupported, ${fb.skippedUncontracted.length} skipped (no contracts) — ${fb.guarantee}`);
       for (const l of fb.linked || []) io.log(`  Linked: ${l.fn} implements ${l.behavior}`);
       for (const u of fb.unsupported) io.log(`    UNSUPPORTED_BODY ${u.fn}: ${u.reason}`);
@@ -2010,6 +2211,11 @@ async function handleProve(args, flags, io) {
           ? ` counterexample: ${JSON.stringify(Object.fromEntries(Object.entries(ob.counterexample).filter(([k]) => k.startsWith('param_'))))}`
           : '';
         io.log(`    ${ob.tier} ${ob.behavior}: ${ob.title}${cex}`);
+        const replay = proofReplay(ob, replayExports);
+        if (replay && !printedReplays.has(replay)) {
+          io.log(`    Replay: ${replay}`);
+          printedReplays.add(replay);
+        }
       }
     }
   }
@@ -2101,7 +2307,7 @@ async function handleJargonaut(args, flags, io) {
 
   const scopeRoot = flags.dir
     ? resolve(process.cwd(), flags.dir)
-    : (process.env.JARGONAUT_SCOPE_DIR || '.jargonaut-scope');
+    : join(homedir(), 'jargonaut-scope');
 
   let ownerGrant = null;
   let publicKeyPem = null;
@@ -2384,13 +2590,31 @@ async function handleFalsify(flags, io) {
 
 export async function runCli(argv = process.argv.slice(2), io = console) {
   const { command, args, flags } = parseArgs(argv);
-  if (flags.help || command === 'help') {
-    printHelp(io);
-    return 0;
-  }
-
   try {
+    if (flags.help || (command === 'help' && !flags.version)) {
+      const topic = command === 'help' ? args[0] : command;
+      if (topic && !commandAvailable(topic)) {
+        throw new Error(`"islx ${topic}" is not included in this distribution of ISLX.`);
+      }
+      printCliHelp(io, { version: readCliManifest().version, command: topic, available: commandAvailable, compact: argv.length === 0 });
+      return 0;
+    }
+    if (flags.version || command === 'version') {
+      const { name, version } = readCliManifest();
+      if (flags.json) printOutput(io, { name, version }, true);
+      else io.log(`islx ${version}`);
+      return 0;
+    }
+    if (!commandAvailable(command)) {
+      throw new Error(`"islx ${command}" is not included in this distribution of ISLX.`);
+    }
     switch (command) {
+      case 'init':
+        return handleInit(args, flags, io);
+      case 'doctor':
+        return await handleDoctor(flags, io);
+      case 'test':
+        return await handleTest(args, flags, io);
       case 'check':
         return await handleCheck(args, flags, io);
       case 'decisions':
@@ -2459,20 +2683,26 @@ export async function runCli(argv = process.argv.slice(2), io = console) {
         return await handleLsp(flags, io);
       case 'gate':
         return await handleGate(args, flags, io);
+      case 'crux':
+      case 'pr': {
+        // Lazy: the crux engine pulls in Dual-SMT + VIC; keep other commands' startup lean.
+        const { runCruxCli } = await import('../crux-engine/bin/islx-crux.mjs');
+        const rest = argv.slice(argv.indexOf(command) + 1);
+        return await runCruxCli([command === 'pr' ? 'git-pr' : 'crux', ...rest], io);
+      }
       case 'repair':
         return await handleRepair(args, flags, io);
       case 'falsify':
         return await handleFalsify(flags, io);
       default:
-        io.error(`Unknown command: ${command}`);
-        printHelp(io);
-        return 1;
+        throw new Error(unknownCommand(command, commandAvailable));
     }
   } catch (err) {
+    const message = withMissingToolHint(err?.message || String(err));
     if (flags.json) {
-      io.log(JSON.stringify({ ok: false, error: err?.message || String(err) }, null, 2));
+      io.log(JSON.stringify({ ok: false, error: message }, null, 2));
     } else {
-      io.error(`Error: ${err?.message || String(err)}`);
+      io.error(`Error: ${message}`);
     }
     return 1;
   }

@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as kernelModule from '../kernel/index.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PRELUDE_PATH = join(__dirname, 'runtime_prelude.rs');
-export const DEFAULT_RUSTC_BIN = (process.env.RUSTC || 'rustc');
+export const DEFAULT_RUSTC_BIN = 'rustc';
 
 const INTRINSIC_ARITY = new Map([
   ['i64', 1],
@@ -699,11 +700,10 @@ export function emitRustSource(programIr, options = {}) {
   }
 }
 
-function resolveRustcBin() {
-  if (existsSync(DEFAULT_RUSTC_BIN)) {
-    return DEFAULT_RUSTC_BIN;
-  }
-  return 'rustc';
+export function resolveRustcBin() {
+  // rustup installs to ~/.cargo/bin, which GUI-launched processes often lack on PATH.
+  const rustupBin = join(homedir(), '.cargo/bin/rustc');
+  return existsSync(rustupBin) ? rustupBin : DEFAULT_RUSTC_BIN;
 }
 
 export function compileIrToRustBinary(

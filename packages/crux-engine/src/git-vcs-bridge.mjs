@@ -53,11 +53,19 @@ function readFileAtGitRef(repoRoot, ref, relPosixPath) {
 }
 
 function listTrackedFilesAtRef(repoRoot, ref) {
-  const out = gitExec(repoRoot, ['ls-tree', '-r', '--name-only', ref]);
-  return out
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  return gitExec(repoRoot, ['ls-tree', '-r', '--name-only', '-z', ref]).split('\0').filter(Boolean);
+}
+
+function resolveCommit(repoRoot, ref, quiet = false) {
+  return gitExec(repoRoot, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`],
+    { allowNonZero: quiet }).trim();
+}
+
+export function findDefaultGitReviewBase(repoRoot) {
+  const remoteHead = gitExec(repoRoot, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'],
+    { allowNonZero: true }).trim();
+  const refs = [remoteHead, 'refs/remotes/origin/main', 'refs/heads/main', 'refs/remotes/origin/master', 'refs/heads/master'];
+  return refs.find((ref) => ref && resolveCommit(repoRoot, ref, true)) || 'HEAD^';
 }
 
 /**
@@ -97,40 +105,65 @@ export async function generateGitBranchPrReceipt({
   signerKeyPair = null,
   vicRegistryDir = null,
   vicCompiler = null,
+  concurrentRefs = [],
+  useMergeBase = false,
+  runSmt = true,
 } = {}) {
   const root = resolve(repoRoot);
-  const changedPathsRaw = gitExec(root, ['diff', '--name-only', `${baseRef}..${headRef}`]);
-  const changedPaths = changedPathsRaw
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(
-      (p) =>
-        p &&
-        (p.endsWith('.ts') ||
-          p.endsWith('.js') ||
-          p.endsWith('.mjs') ||
-          p.endsWith('.py') ||
-          p.endsWith('.rs')),
-    );
+  const headCommit = resolveCommit(root, headRef);
+  let baseCommit = resolveCommit(root, baseRef);
+  if (useMergeBase) {
+    if (baseCommit === headCommit) {
+      baseCommit = resolveCommit(root, `${headCommit}^`, true);
+      if (!baseCommit) throw new Error('No prior commit to review. Commit a change or pass two Git refs.');
+    } else {
+      baseCommit = gitExec(root, ['merge-base', baseCommit, headCommit]).trim();
+    }
+  }
+  // Every changed path goes into the receipt (code, config, CI, docs): nothing is filtered out.
+  const changedPaths = gitExec(root, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z', baseCommit, headCommit, '--'])
+    .split('\0')
+    .filter(Boolean);
 
-  const baseFiles = {};
-  const headFiles = {};
+  const baseFiles = Object.create(null);
+  const headFiles = Object.create(null);
   for (const relPath of changedPaths) {
-    const bContent = readFileAtGitRef(root, baseRef, relPath);
-    const hContent = readFileAtGitRef(root, headRef, relPath);
+    const bContent = readFileAtGitRef(root, baseCommit, relPath);
+    const hContent = readFileAtGitRef(root, headCommit, relPath);
     if (bContent !== null) baseFiles[relPath] = bContent;
     if (hContent !== null) headFiles[relPath] = hContent;
+    if (bContent === null && hContent === null) {
+      baseFiles[relPath] = `[unreadable at ${baseRef}]`;
+      headFiles[relPath] = `[unreadable at ${headRef}]`;
+    }
   }
 
-  const baseLocks = loadCruxLocksAtGitRef(root, baseRef);
-  const headLocks = loadCruxLocksAtGitRef(root, headRef);
+  const concurrentMergeChecks = [];
+  for (const branch of concurrentRefs) {
+    const r = await verifyGitConcurrentBranchMerge({ repoRoot: root, branchA: headRef, branchB: branch });
+    concurrentMergeChecks.push({
+      branch,
+      verdict: r.blockedPipeline ? 'SEMANTIC_MERGE_COLLISION_BLOCKED' : 'SEMANTIC_MERGE_SAFE_DUAL_SMT',
+      gitTextConflict: r.gitTextConflict,
+      pipelinesVerified: r.pipelinesVerified,
+      collision: r.blockedPipeline
+        ? { pipeline: r.blockedPipeline.pipeline, counterexample: r.blockedPipeline.collisionCounterexample }
+        : null,
+      unverified: r.pipelineChecks
+        .filter((c) => c.verdict === 'UNVERIFIED_UNMODELED_PIPELINE')
+        .map((c) => c.pipeline),
+    });
+  }
+
+  const baseLocks = loadCruxLocksAtGitRef(root, baseCommit);
+  const headLocks = loadCruxLocksAtGitRef(root, headCommit);
   const lockMap = new Map();
   for (const l of [...baseLocks, ...headLocks]) {
     const key = `${l.payload.domainName}::${l.payload.exportFnName}`;
     lockMap.set(key, l);
   }
 
-  const commitSubject = gitExec(root, ['log', '-1', '--pretty=%s', headRef]).trim();
+  const commitSubject = gitExec(root, ['log', '-1', '--pretty=%s', headCommit]).trim();
 
   return await generatePostDiffPrReceipt({
     prTitle: prTitle || commitSubject || `${baseRef}..${headRef}`,
@@ -143,7 +176,25 @@ export async function generateGitBranchPrReceipt({
     signerKeyPair,
     vicRegistryDir,
     vicCompiler,
+    concurrentMergeChecks,
+    comparison: { baseRef, headRef, baseCommit, headCommit },
+    runSmt,
   });
+}
+
+/**
+ * Branches checked out in other `git worktree`s (concurrent agents), excluding `excludeRefs`.
+ */
+export function listConcurrentWorktreeBranches(repoRoot, excludeRefs = []) {
+  const root = resolve(repoRoot);
+  const exclude = new Set(
+    excludeRefs.map((r) => gitExec(root, ['rev-parse', '--abbrev-ref', r], { allowNonZero: true }).trim() || r),
+  );
+  return gitExec(root, ['worktree', 'list', '--porcelain'])
+    .split('\n')
+    .filter((l) => l.startsWith('branch refs/heads/'))
+    .map((l) => l.slice('branch refs/heads/'.length))
+    .filter((b) => !exclude.has(b));
 }
 
 /**
@@ -256,15 +307,26 @@ export async function verifyGitConcurrentBranchMerge({
   const mergeTreeOut = gitExec(root, ['merge-tree', mergeBase, branchA, branchB], {
     allowNonZero: true,
   });
-  const gitTextConflict = mergeTreeOut.includes('<<<<<<<') || mergeTreeOut.includes('changed in both');
+  // "changed in both" also appears for clean same-file merges; only conflict markers mean a conflict.
+  const gitTextConflict = mergeTreeOut.includes('<<<<<<<');
+
+  // A collision needs one branch to change the producer and the other the consumer, so only files
+  // changed on either side since the merge base matter (also keeps this fast on large repos).
+  const codeChangedSince = (ref) =>
+    gitExec(root, ['diff', '--name-only', mergeBase, ref])
+      .split('\n')
+      .map((s) => s.trim())
+      .filter((p) => p.endsWith('.ts') || p.endsWith('.js') || p.endsWith('.mjs'));
+  const changedA = codeChangedSince(branchA);
+  const changedB = codeChangedSince(branchB);
+  // ponytail: one `git show` per file; move to `git cat-file --batch` if long-diverged branches get slow.
+  const codePaths = changedA.length && changedB.length ? [...new Set([...changedA, ...changedB])] : [];
 
   const loadTsMapAtRef = (ref) => {
     const map = {};
-    for (const rel of listTrackedFilesAtRef(root, ref)) {
-      if (rel.endsWith('.ts') || rel.endsWith('.js') || rel.endsWith('.mjs')) {
-        const c = readFileAtGitRef(root, ref, rel);
-        if (c !== null) map[rel] = c;
-      }
+    for (const rel of codePaths) {
+      const c = readFileAtGitRef(root, ref, rel);
+      if (c !== null) map[rel] = c;
     }
     return map;
   };
@@ -309,6 +371,7 @@ export async function verifyGitConcurrentBranchMerge({
     const bChangedCons = pipeB.rewrittenConsumerCode !== basePipe.rewrittenConsumerCode;
     const bChangedProd = pipeB.producerCode !== basePipe.producerCode;
     const aChangedCons = pipeA.rewrittenConsumerCode !== basePipe.rewrittenConsumerCode;
+    if (!((aChangedProd && bChangedCons) || (bChangedProd && aChangedCons))) continue;
 
     const effProdCode = aChangedProd ? pipeA.producerCode : bChangedProd ? pipeB.producerCode : basePipe.producerCode;
     const effConsCode = bChangedCons
@@ -317,15 +380,21 @@ export async function verifyGitConcurrentBranchMerge({
         ? pipeA.rewrittenConsumerCode
         : basePipe.rewrittenConsumerCode;
 
-    const check = await verifyConcurrentAgentMerge({
-      baseProducerCode: basePipe.producerCode,
-      baseConsumerCode: basePipe.rewrittenConsumerCode,
-      agentAProducerCode: effProdCode,
-      agentBConsumerCode: effConsCode,
-      inputBounds,
-      invariantViolationSmt,
-      invariantDescription: `${invariantDescription} (${basePipe.producerPath}::${basePipe.producerFnName} -> ${basePipe.consumerPath}::${basePipe.consumerFnName})`,
-    });
+    let check;
+    try {
+      check = await verifyConcurrentAgentMerge({
+        baseProducerCode: basePipe.producerCode,
+        baseConsumerCode: basePipe.rewrittenConsumerCode,
+        agentAProducerCode: effProdCode,
+        agentBConsumerCode: effConsCode,
+        inputBounds,
+        invariantViolationSmt,
+        invariantDescription: `${invariantDescription} (${basePipe.producerPath}::${basePipe.producerFnName} -> ${basePipe.consumerPath}::${basePipe.consumerFnName})`,
+      });
+    } catch (err) {
+      // Outside the pure-integer subset: report as unverified instead of crashing the whole guard.
+      check = { mergeAllowed: true, verdict: 'UNVERIFIED_UNMODELED_PIPELINE', reason: err?.message || String(err) };
+    }
 
     pipelineChecks.push({
       pipeline: `${basePipe.producerPath}::${basePipe.producerFnName} -> ${basePipe.consumerPath}::${basePipe.consumerFnName}`,

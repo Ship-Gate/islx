@@ -2,6 +2,7 @@
 // Exposes 8 production ISLX tools over Model Context Protocol (`tools/list`, `tools/call`).
 
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -711,7 +712,7 @@ async function handleProveSmt(args = {}) {
   // Clean fallback while @smt-prover finishes
   const ch = runChallenger(compiled.canonicalGraph, { fuzzTrials: 64, fuzzSeed: 1337 });
   const z3Exists = existsSync('/opt/homebrew/bin/z3');
-  const cvc5Exists = existsSync((process.env.CVC5_BIN || 'cvc5'));
+  const cvc5Exists = existsSync(join(homedir(), '.local/bin/cvc5'));
   return formatToolResult({
     ok: true,
     fallback: true,

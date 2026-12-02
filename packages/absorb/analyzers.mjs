@@ -229,7 +229,7 @@ function stripInlineComment(line, language, state) {
   return out;
 }
 
-function buildLineTable(source, language) {
+export function buildLineTable(source, language) {
   const rawLines = String(source || '').split(/\r?\n/);
   const state = { inBlockComment: false, inTripleQuote: null };
   return rawLines.map((raw, idx) => ({

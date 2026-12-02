@@ -6,4 +6,5 @@ export {
 export {
   emitPythonSource,
   compileIrToPython,
+  PYTHON_BIN,
 } from './python.mjs';

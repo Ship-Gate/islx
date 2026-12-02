@@ -11,7 +11,9 @@
  *     without modifying any frozen `VIC` evaluation files.
  */
 
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { buildLineTable, detectLanguage, extractEntrypoints } from '../../absorb/analyzers.mjs';
 import { detectSmtSolvers, runDualSmtSolver } from '../../prover-smt/solvers.mjs';
 import { compileAstToSmtTerm, createSandboxedCandidateEvaluator } from './candidate-compiler.mjs';
 import {
@@ -20,6 +22,7 @@ import {
   signCruxPayload,
   verifyImplementationAgainstCruxLock,
 } from './law-crystallizer.mjs';
+import { findReviewBoundaryWitness } from './review-boundary.mjs';
 import {
   classifyDisagreementSeverity,
   prepareCandidates,
@@ -28,10 +31,16 @@ import {
 import { extractExportedFunctionsFromTs } from './ts-repo-scanner.mjs';
 
 export const PR_RECEIPT_SCHEMA = 'islx.pr-receipt/v1';
+const VIC_REGISTRY_MODULE = new URL('../../verified-inference-compiler/src/index.mjs', import.meta.url);
+
+export function commercialVicAvailable() {
+  return existsSync(VIC_REGISTRY_MODULE);
+}
 
 const AUTHORITY_PATTERNS = Object.freeze([
   {
-    regex: /\bfetch\s*\(\s*['"`](https?:\/\/[^/'`" ]+)/g,
+    // URL literal handed to fetch/urlopen or any `.post(`/`::get(`-style HTTP call (TS/JS, Python, Rust).
+    regex: /(?:\bfetch|\burlopen|(?:\.|::)(?:get|post|put|patch|delete|request))\s*\(\s*['"`](https?:\/\/[^/'`"\s]+)/g,
     extract: (m) => `net:egress:${m[1].replace(/^https?:\/\//, '')}`,
   },
   {
@@ -39,7 +48,7 @@ const AUTHORITY_PATTERNS = Object.freeze([
     extract: () => 'net:http-fetch',
   },
   {
-    regex: /\b(?:https?|axios|reqwest|urllib)\b\s*\.\s*(?:request|get|post|put|delete)\b/g,
+    regex: /\b(?:https?|axios|requests|httpx|urllib\.request)\s*\.\s*(?:request|get|post|put|patch|delete|urlopen)\s*\(|\b(?:reqwest|ureq|hyper)::/g,
     extract: () => 'net:http-client',
   },
   {
@@ -55,11 +64,11 @@ const AUTHORITY_PATTERNS = Object.freeze([
     extract: (m) => `secret:env:${m[1]}`,
   },
   {
-    regex: /\b(?:writeFileSync|writeFile|appendFileSync|rmSync|unlinkSync)\b/g,
+    regex: /\b(?:writeFileSync|writeFile|appendFileSync|rmSync|unlinkSync)\b|\bopen\s*\([^)]*,\s*['"][wa]|\b(?:os\.remove|os\.unlink|shutil\.rmtree)\b|\bfs::(?:write|remove_file|remove_dir_all)\b|\bFile::create\b/g,
     extract: () => 'fs:write',
   },
   {
-    regex: /\b(?:execSync|execFileSync|spawn|spawnSync)\b|child_process|subprocess\.(?:run|Popen)|std::process::Command/g,
+    regex: /\b(?:execSync|execFileSync|spawn|spawnSync)\b|child_process|subprocess\.(?:run|Popen)|\bos\.system\s*\(|std::process::Command/g,
     extract: () => 'proc:spawn',
   },
   {
@@ -148,6 +157,73 @@ function countDiffVolume(baseFiles = {}, headFiles = {}) {
   };
 }
 
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|rs)$/;
+const JS_TS_FILE = /\.[cm]?[jt]s$/;
+const PROVEN_CHANGE_KINDS = new Set([
+  'PURE_REFACTOR_PROVEN_EQUIVALENT',
+  'AUTHORIZED_BY_SIGNED_CRUX_LOCK',
+  'NEW_BEHAVIOR_GOVERNED_BY_CRUX_LOCK',
+]);
+
+// Comment- and whitespace-insensitive view of a source file: each function's body plus the
+// top-level remainder (imports, constants, decorators, classes) for TS/JS, Python and Rust.
+function codeUnits(path, src) {
+  const fns = new Map();
+  if (src === undefined) return { fns, module: '' };
+  const lang = detectLanguage(path, src);
+  const rows = buildLineTable(src, lang);
+  const norm = (list) =>
+    list
+      .map((r) => r.code.trim())
+      .filter(Boolean)
+      .join('\n');
+  const inFn = new Set();
+  for (const fn of extractEntrypoints(src, lang)) {
+    let key = fn.name;
+    for (let n = 2; fns.has(key); n++) key = `${fn.name}#${n}`;
+    fns.set(key, norm(rows.slice(fn.line - 1, fn.endLine)));
+    for (let i = fn.line - 1; i < fn.endLine; i++) inFn.add(i);
+  }
+  return { fns, module: norm(rows.filter((_, i) => !inFn.has(i))) };
+}
+
+// Every change the Dual-SMT pass cannot prove still has to show up in the receipt.
+function unmodeledChanges(path, baseSrc, headSrc) {
+  const item = (fnName, changeKind, reason) => ({
+    filePath: path,
+    fnName,
+    changeKind,
+    severity: 'UNKNOWN',
+    governedByCruxLock: false,
+    witness: null,
+    smt2Sha256: null,
+    reason,
+  });
+  if (!CODE_FILE.test(path)) {
+    const what = baseSrc === undefined ? 'added' : headSrc === undefined ? 'deleted' : 'changed';
+    return [item(null, 'UNMODELED_FILE_CHANGE', `non-code file ${what}`)];
+  }
+  const base = codeUnits(path, baseSrc);
+  const head = codeUnits(path, headSrc);
+  const out = [];
+  for (const name of new Set([...base.fns.keys(), ...head.fns.keys()])) {
+    const before = base.fns.get(name);
+    const after = head.fns.get(name);
+    if (before === after) continue;
+    if (before === undefined) {
+      out.push(item(name, 'NEW_UNGOVERNED_BEHAVIOR', 'new function, not Dual-SMT modeled'));
+    } else if (after === undefined) {
+      out.push(item(name, 'REMOVED_BEHAVIOR', 'function removed'));
+    } else {
+      out.push(item(name, 'UNMODELED_CHANGE', 'body changed outside the Dual-SMT pure-integer subset'));
+    }
+  }
+  if (base.module !== head.module) {
+    out.push(item(null, 'MODULE_LEVEL_CHANGE', 'top-level code changed (imports, constants, decorators, classes)'));
+  }
+  return out;
+}
+
 /**
  * Generates a cryptographically witnessed **Post-Diff PR Receipt (`islx.pr-receipt/v1`)**
  * replacing a massive syntax diff with:
@@ -167,27 +243,32 @@ export async function generatePostDiffPrReceipt({
   signerKeyPair = null,
   vicRegistryDir = null,
   vicCompiler = null,
+  concurrentMergeChecks = [],
+  comparison = null,
+  runSmt = true,
   timeoutMs = 3500,
 } = {}) {
+  if (vicRegistryDir && !vicCompiler && !commercialVicAvailable()) {
+    throw new Error('VIC registry promotion requires the commercial edition. Run "islx pr" for a review receipt.');
+  }
   const t0 = performance.now();
   const diffStats = countDiffVolume(baseFiles, headFiles);
   const authorityDelta = computeAuthorityDelta(baseFiles, headFiles, allowedAuthorityAdditions);
 
-  // Index exported functions in base and head
-  const baseFns = new Map();
-  const headFns = new Map();
-
-  for (const [path, src] of Object.entries(baseFiles)) {
-    for (const fn of extractExportedFunctionsFromTs(src)) {
-      baseFns.set(`${path}::${fn.fnName}`, { path, ...fn });
-      baseFns.set(fn.fnName, { path, ...fn });
+  const indexFunctions = (files) => {
+    const functions = new Map();
+    for (const [path, source] of Object.entries(files)) {
+      if (!JS_TS_FILE.test(path)) continue;
+      for (const fn of extractExportedFunctionsFromTs(source)) {
+        functions.set(`${path}::${fn.fnName}`, { path, ...fn });
+      }
     }
-  }
-  for (const [path, src] of Object.entries(headFiles)) {
-    for (const fn of extractExportedFunctionsFromTs(src)) {
-      headFns.set(`${path}::${fn.fnName}`, { path, ...fn });
-    }
-  }
+    return functions;
+  };
+  const baseFns = indexFunctions(baseFiles);
+  const headFns = indexFunctions(headFiles);
+  let solverInfo = runSmt ? null : { z3Path: null, cvc5Path: null };
+  const solvers = () => (solverInfo ??= detectSmtSolvers());
 
   const lockByFn = new Map();
   for (const lock of cruxLocks || []) {
@@ -201,18 +282,26 @@ export async function generatePostDiffPrReceipt({
   }
 
   const behavioralDeltas = [];
+  const inconclusiveBoundarySearches = new Set();
   const lockVerifications = [];
+  const provenCapabilities = [];
   let hasLockViolation = false;
   let hasUnapprovedBehaviorChange = false;
 
   for (const [key, headEntry] of headFns.entries()) {
-    const baseEntry = baseFns.get(key) || baseFns.get(headEntry.fnName) || null;
+    const baseEntry = baseFns.get(key);
     const matchingLock = lockByFn.get(headEntry.fnName) || null;
+    if (baseEntry?.code === headEntry.code && !matchingLock) continue;
 
+    let lockCheck = null;
     if (matchingLock) {
-      const lockCheck = await verifyImplementationAgainstCruxLock(matchingLock, headEntry.code, {
-        timeoutMs,
-      });
+      try {
+        lockCheck = await verifyImplementationAgainstCruxLock(matchingLock, headEntry.code, {
+          timeoutMs, solverInfo: solvers(),
+        });
+      } catch {
+        lockCheck = { ok: false, verdict: 'LOCK_VERIFICATION_UNAVAILABLE' };
+      }
       lockVerifications.push({
         filePath: headEntry.path,
         fnName: headEntry.fnName,
@@ -222,12 +311,43 @@ export async function generatePostDiffPrReceipt({
         counterexample: lockCheck.counterexample || null,
         smt2Sha256: lockCheck.smt2Sha256 || null,
       });
+      const lockApprover = matchingLock.payload.authority?.approvedBy;
+      if (lockCheck.ok && lockCheck.verdict === 'PROVEN_LOCK_COMPLIANT_DUAL_SMT' && lockCheck.smt2Sha256 &&
+          typeof lockApprover === 'string' && lockApprover.trim()) {
+        provenCapabilities.push({ headEntry, lock: matchingLock });
+      }
       if (!lockCheck.ok) {
         hasLockViolation = true;
       }
     }
 
+    const governedAndCompliant = Boolean(lockCheck?.ok);
     if (baseEntry) {
+      if (!matchingLock) {
+        const { modeled, witness } = findReviewBoundaryWitness(baseEntry.code, headEntry.code);
+        if (witness) {
+          const outputs = [witness.beforeOutput, witness.afterOutput];
+          const severity = outputs.every((value) => typeof value === 'number' || typeof value === 'boolean')
+            ? classifyDisagreementSeverity(outputs).severity
+            : 'UNKNOWN';
+          behavioralDeltas.push({
+            filePath: headEntry.path,
+            line: headEntry.line,
+            fnName: headEntry.fnName,
+            changeKind: 'BEHAVIORAL_SURFACE_CHANGED',
+            severity,
+            governedByCruxLock: false,
+            evidence: 'BOUNDARY_REPLAY',
+            witness,
+            smt2Sha256: null,
+          });
+          hasUnapprovedBehaviorChange = true;
+          continue;
+        }
+        if (modeled) inconclusiveBoundarySearches.add(key);
+      }
+      const availableSolvers = solvers();
+      if (!availableSolvers.z3Path || !availableSolvers.cvc5Path) continue;
       try {
         const safetySpec = matchingLock?.payload?.safetySpec || {
           inputBounds: {},
@@ -241,11 +361,12 @@ export async function generatePostDiffPrReceipt({
           candidates[1],
           canonicalParams,
           safetySpec,
-          { timeoutMs },
+          { timeoutMs, solverInfo: availableSolvers },
         );
         if (eq.equivalent) {
           behavioralDeltas.push({
             filePath: headEntry.path,
+            line: headEntry.line,
             fnName: headEntry.fnName,
             changeKind: 'PURE_REFACTOR_PROVEN_EQUIVALENT',
             severity: 'NONE',
@@ -253,47 +374,39 @@ export async function generatePostDiffPrReceipt({
             witness: null,
             smt2Sha256: eq.smt2Sha256,
           });
-        } else {
-          const sev = eq.witness
-            ? classifyDisagreementSeverity([eq.witness.outputA, eq.witness.outputB])
-            : { severity: 'HIGH' };
-          const governedAndCompliant =
-            Boolean(matchingLock) &&
-            lockVerifications.some((lv) => lv.fnName === headEntry.fnName && lv.ok);
+        } else if (eq.witness && eq.witness.outputA !== eq.witness.outputB) {
+          const sev = classifyDisagreementSeverity([eq.witness.outputA, eq.witness.outputB]);
           if (!governedAndCompliant) {
             hasUnapprovedBehaviorChange = true;
           }
           behavioralDeltas.push({
             filePath: headEntry.path,
+            line: headEntry.line,
             fnName: headEntry.fnName,
             changeKind: governedAndCompliant
               ? 'AUTHORIZED_BY_SIGNED_CRUX_LOCK'
               : 'BEHAVIORAL_SURFACE_CHANGED',
             severity: sev.severity,
             governedByCruxLock: Boolean(matchingLock),
-            witness: eq.witness
-              ? {
-                  inputs: eq.witness.inputs,
-                  beforeOutput: eq.witness.outputA,
-                  afterOutput: eq.witness.outputB,
-                }
-              : null,
+            evidence: 'DUAL_SMT_WITNESS',
+            witness: {
+              inputs: eq.witness.inputs,
+              beforeOutput: eq.witness.outputA,
+              afterOutput: eq.witness.outputB,
+            },
             smt2Sha256: eq.smt2Sha256,
           });
         }
       } catch {
-        // Non-pure helper skipped from symbolic pure diff; still covered by authority scan
+        // Not SMT-modelable (loops, strings, I/O): the coverage pass below reports it if it changed.
       }
     } else {
-      // Newly added exported function
-      const governedAndCompliant =
-        Boolean(matchingLock) &&
-        lockVerifications.some((lv) => lv.fnName === headEntry.fnName && lv.ok);
       if (!governedAndCompliant) {
         hasUnapprovedBehaviorChange = true;
       }
       behavioralDeltas.push({
         filePath: headEntry.path,
+        line: headEntry.line,
         fnName: headEntry.fnName,
         changeKind: governedAndCompliant
           ? 'NEW_BEHAVIOR_GOVERNED_BY_CRUX_LOCK'
@@ -303,6 +416,23 @@ export async function generatePostDiffPrReceipt({
         witness: null,
         smt2Sha256: null,
       });
+    }
+  }
+
+  // Coverage pass: anything the Dual-SMT pass above did not prove (Python/Rust, loops, strings, I/O,
+  // removed functions, top-level code, non-code files) is listed instead of silently vanishing.
+  const covered = new Set(behavioralDeltas.map((d) => `${d.filePath}::${d.fnName}`));
+  for (const path of [...new Set([...Object.keys(baseFiles), ...Object.keys(headFiles)])].sort()) {
+    if (baseFiles[path] === headFiles[path]) continue;
+    for (const item of unmodeledChanges(path, baseFiles[path], headFiles[path])) {
+      const key = `${path}::${item.fnName}`;
+      if (covered.has(key)) continue;
+      hasUnapprovedBehaviorChange = true;
+      if (inconclusiveBoundarySearches.has(key)) {
+        item.changeKind = 'UNVERIFIED_NO_COUNTEREXAMPLE';
+        item.reason = 'Bounded replay found no difference. Equivalence is unverified.';
+      }
+      behavioralDeltas.push(item);
     }
   }
 
@@ -319,33 +449,37 @@ export async function generatePostDiffPrReceipt({
     verdict = 'NO_SHIP';
     blockingReasons.push('PINNED_CRUX_LAW_VIOLATION: PR violates signed .islx-crux.lock.json');
   }
-  if (verdict === 'SHIP' && hasUnapprovedBehaviorChange && !approvedBy) {
+  for (const check of concurrentMergeChecks) {
+    if (check.verdict !== 'SEMANTIC_MERGE_COLLISION_BLOCKED') continue;
+    verdict = 'NO_SHIP';
+    blockingReasons.push(
+      `SEMANTIC_MERGE_COLLISION: merging with concurrent branch ${check.branch} breaks ${check.collision?.pipeline}`,
+    );
+  }
+  const reviewApprovedBy = typeof approvedBy === 'string' ? approvedBy.trim() || null : null;
+  if (verdict === 'SHIP' && hasUnapprovedBehaviorChange && !reviewApprovedBy) {
     verdict = 'REVIEW_REQUIRED';
     blockingReasons.push(
       'UNGOVERNED_BEHAVIORAL_DELTA: Behavior changed without a signed Crux Lock or explicit human approval.',
     );
   }
 
-  // Stage 3: Automatic promotion into `@ship-gate/verified-inference-compiler` (`VIC`) on approved `SHIP`!
+  // Stage 3 runs only after human approval and proof against the Stage 1 lock in this Stage 2 receipt.
   const vicPromotions = [];
-  if (verdict === 'SHIP' && (vicCompiler || vicRegistryDir)) {
+  if (verdict === 'SHIP' && reviewApprovedBy && !hasUnapprovedBehaviorChange &&
+      provenCapabilities.length && (vicCompiler || vicRegistryDir)) {
     let activeVic = vicCompiler;
     if (!activeVic && vicRegistryDir) {
-      const vicMod = await import('../../verified-inference-compiler/src/index.mjs');
+      const vicMod = await import(VIC_REGISTRY_MODULE.href);
       activeVic = vicMod.createVerifiedInferenceCompiler({
         workspaceRoot: process.cwd(),
         registryDir: resolve(vicRegistryDir),
       });
     }
     if (activeVic && typeof activeVic.compilePureKernel === 'function') {
-      for (const lock of cruxLocks || []) {
-        const fnName = lock.payload.exportFnName;
-        const matchingHead =
-          [...headFns.values()].find((f) => f.fnName === fnName) ||
-          extractExportedFunctionsFromTs(lock.payload.crystallizedWinner.canonicalCode)[0];
-        if (!matchingHead) continue;
-
-        const cleanJs = matchingHead.code
+      for (const { headEntry, lock } of provenCapabilities) {
+        const fnName = headEntry.fnName;
+        const cleanJs = headEntry.code
           .replace(/:\s*(?:readonly\s+)?(?:number|boolean|bigint)\b/g, '')
           .replace(/\)\s*:\s*(?:number|boolean|bigint)\s*\{/g, ') {')
           .replace(
@@ -394,7 +528,8 @@ export async function generatePostDiffPrReceipt({
 
         vicPromotions.push({
           intent: lock.payload.intent,
-          fnName: matchingHead.fnName,
+          filePath: headEntry.path,
+          fnName,
           action: promoted.ok ? 'PROMOTED_PURE_KERNEL_TO_VIC' : 'VIC_PROMOTION_SKIPPED',
           capId,
           crystallized: Boolean(promoted.ok),
@@ -411,7 +546,8 @@ export async function generatePostDiffPrReceipt({
     schema: PR_RECEIPT_SCHEMA,
     prTitle,
     authorAgent,
-    approvedBy: approvedBy || null,
+    approvedBy: reviewApprovedBy,
+    ...(comparison ? { comparison } : {}),
     verdict,
     blockingReasons,
     diffCompression: {
@@ -430,6 +566,7 @@ export async function generatePostDiffPrReceipt({
     behavioralDeltas,
     lockVerifications,
     authorityDelta,
+    concurrentMergeChecks,
     vicPromotions,
     elapsedMs,
   };
@@ -448,9 +585,12 @@ export async function generatePostDiffPrReceipt({
 }
 
 export function renderPostDiffPrMarkdown(payload, signature) {
+  const allProven = payload.behavioralDeltas.every((d) => PROVEN_CHANGE_KINDS.has(d.changeKind));
   const badge =
     payload.verdict === 'SHIP'
-      ? 'SHIP (PROVEN)'
+      ? allProven
+        ? 'SHIP (PROVEN)'
+        : 'SHIP (HUMAN-APPROVED, PARTLY UNMODELED)'
       : payload.verdict === 'NO_SHIP'
         ? 'NO_SHIP (BLOCKED)'
         : 'REVIEW_REQUIRED';
@@ -458,9 +598,12 @@ export function renderPostDiffPrMarkdown(payload, signature) {
   const lines = [
     `## Post-Diff PR Receipt · \`${badge}\``,
     `> **PR:** ${payload.prTitle} · **Agent:** \`${payload.authorAgent}\` · **Syntax Diff Replaced:** \`${payload.diffCompression.rawSyntaxLinesChanged}\` lines across \`${payload.diffCompression.filesTouched}\` file(s) → \`${payload.diffCompression.postDiffSummaryItems}\` semantic item(s) (\`${payload.elapsedMs}ms\`)`,
-    ``,
-    `### 1. Behavioral Surface Delta (Dual-SMT \`Z3\` + \`cvc5\`)`,
   ];
+  if (payload.comparison) {
+    const { baseCommit, headCommit } = payload.comparison;
+    lines.push(`> **Compared commits:** \`${baseCommit.slice(0, 12)}\` → \`${headCommit.slice(0, 12)}\``);
+  }
+  lines.push('', '### 1. Behavioral Surface Delta');
 
   if (payload.behavioralDeltas.length === 0) {
     lines.push(`- \`0\` exported pure behavior changes.`);
@@ -468,14 +611,20 @@ export function renderPostDiffPrMarkdown(payload, signature) {
     for (const d of payload.behavioralDeltas) {
       if (d.changeKind === 'PURE_REFACTOR_PROVEN_EQUIVALENT') {
         lines.push(
-          `- **\`${d.filePath}::${d.fnName}\`** — \`0\` behavioral change (**PROVEN EQUIVALENT** across all domain inputs)`,
+          `- **\`${d.filePath}::${d.fnName}\`** — **PROVEN EQUIVALENT** within the Dual-SMT integer model`,
+        );
+      } else if (d.evidence === 'BOUNDARY_REPLAY') {
+        const args = d.witness.args.map((arg) => JSON.stringify(arg)).join(', ');
+        lines.push(
+          `- **\`${d.filePath}:${d.line}\`** [\`${d.severity}\`] — Boundary replay \`${d.fnName}(${args})\` returned \`${JSON.stringify(d.witness.beforeOutput)}\` on base and \`${JSON.stringify(d.witness.afterOutput)}\` on head.`,
         );
       } else if (d.witness) {
         lines.push(
           `- **\`${d.filePath}::${d.fnName}\`** [\`${d.changeKind}\` · \`${d.severity}\`] — At \`${JSON.stringify(d.witness.inputs)}\`: \`${d.witness.beforeOutput}\` → \`${d.witness.afterOutput}\``,
         );
       } else {
-        lines.push(`- **\`${d.filePath}::${d.fnName}\`** [\`${d.changeKind}\`]`);
+        const where = d.fnName ? `${d.filePath}::${d.fnName}` : d.filePath;
+        lines.push(`- **\`${where}\`** [\`${d.changeKind}\`]${d.reason ? ` — ${d.reason}` : ''}`);
       }
     }
   }
@@ -491,6 +640,17 @@ export function renderPostDiffPrMarkdown(payload, signature) {
     lines.push(
       `- **BLOCKED ESCALATIONS:** ${payload.authorityDelta.unauthorizedEscalations.map((c) => `\`${c}\``).join(', ')}`,
     );
+  }
+
+  if (payload.concurrentMergeChecks?.length > 0) {
+    lines.push(``, `### Concurrent Worktree Merge Guard`);
+    for (const c of payload.concurrentMergeChecks) {
+      const hit = c.collision
+        ? ` — \`${c.collision.pipeline}\` at \`${JSON.stringify(c.collision.counterexample?.inputs)}\` → \`${c.collision.counterexample?.finalOutput}\``
+        : '';
+      lines.push(`- \`${c.branch}\`: \`${c.verdict}\` (${c.pipelinesVerified} cross-branch pipeline(s))${hit}`);
+      for (const u of c.unverified || []) lines.push(`  - unverified (not modelable): \`${u}\``);
+    }
   }
 
   if (payload.vicPromotions.length > 0) {
@@ -616,10 +776,16 @@ export async function verifyConcurrentAgentMerge({
     checkPipeline(agentAProducerCode, agentBConsumerCode),
   ]);
 
+  // An invariant that main already violates cannot attribute a collision to this merge.
+  const mergeAllowed = mergedAB.safe || baseCheck.tier === 'FALSIFIED_SMT';
   return {
     gitTextConflict: false,
-    mergeAllowed: mergedAB.safe,
-    verdict: mergedAB.safe ? 'SEMANTIC_MERGE_SAFE_DUAL_SMT' : 'SEMANTIC_MERGE_COLLISION_BLOCKED',
+    mergeAllowed,
+    verdict: mergedAB.safe
+      ? 'SEMANTIC_MERGE_SAFE_DUAL_SMT'
+      : mergeAllowed
+        ? 'INVARIANT_ALREADY_VIOLATED_ON_BASE'
+        : 'SEMANTIC_MERGE_COLLISION_BLOCKED',
     invariantDescription,
     branchDiagnostics: {
       baseMainSafe: baseCheck.safe,

@@ -1,9 +1,9 @@
 import { canonicalJson, sha256 } from './journal.mjs';
 
-const DEFAULT_SHIPGATE_URL =
-  (process.env.SHIPGATE_ENGINE_URL || '');
-const DEFAULT_VOLITION_URL =
-  (process.env.VOLITION_CORE_URL || '');
+// Optional WholeStack engines. They are not part of ISLX: set these to a module URL
+// (for example file:///path/to/shipgate-engine/dist/index.js) to enable the bridges.
+const DEFAULT_SHIPGATE_URL = process.env.ISLX_SHIPGATE_ENGINE_URL;
+const DEFAULT_VOLITION_URL = process.env.ISLX_VOLITION_CORE_URL;
 
 let cachedShipgate = undefined;
 let cachedVolition = undefined;
@@ -11,7 +11,7 @@ let cachedVolition = undefined;
 async function tryLoadShipgate() {
   if (cachedShipgate !== undefined) return cachedShipgate;
   try {
-    cachedShipgate = await import(DEFAULT_SHIPGATE_URL);
+    cachedShipgate = DEFAULT_SHIPGATE_URL ? await import(DEFAULT_SHIPGATE_URL) : null;
   } catch {
     cachedShipgate = null;
   }
@@ -21,7 +21,7 @@ async function tryLoadShipgate() {
 async function tryLoadVolition() {
   if (cachedVolition !== undefined) return cachedVolition;
   try {
-    cachedVolition = await import(DEFAULT_VOLITION_URL);
+    cachedVolition = DEFAULT_VOLITION_URL ? await import(DEFAULT_VOLITION_URL) : null;
   } catch {
     cachedVolition = null;
   }

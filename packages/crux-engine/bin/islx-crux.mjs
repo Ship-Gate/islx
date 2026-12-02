@@ -3,22 +3,27 @@
  * Unified CLI for the Post-Diff PR & Crux Engine (`packages/crux-engine/bin/islx-crux.mjs`).
  *
  * Commands:
- *   islx-crux crux "<prompt>" [--choose option-a,option-b --approve-by <actor> --out <dir>]
+ *   islx-crux crux "<prompt>" [--repo <dir>] [--fn <name>] [--choose option-a,option-b --approve-by <actor> --out <dir>]
  *   islx-crux scan <repo-dir>
  *   islx-crux xray <file>
  *   islx-crux inductive-demo
  *   islx-crux pr --base <file> --head <file> [--lock <lock.json>] [--vic-registry <dir>]
+ *   islx-crux git-pr [base] [head] [--repo <dir>] [--json] [--no-smt] [--no-worktrees]
  *   islx-crux studio [--port 4180] [--repo <dir>]
  *   islx-crux mcp
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { startCruxMcpStdioServer } from '../mcp/server.mjs';
+import { findDefaultGitReviewBase } from '../src/git-vcs-bridge.mjs';
 import {
+  discoverRepoCruxesForIntent,
   generateGitBranchPrReceipt,
   generatePostDiffPrReceipt,
   installCruxGitHooks,
+  listConcurrentWorktreeBranches,
   proveInductiveInvariantUnbounded,
   proveUnboundedProtocolBisimulation,
   runCruxBenchmarkSuite,
@@ -29,16 +34,18 @@ import {
 } from '../src/index.mjs';
 import { startCruxStudioServer } from '../src/studio-server.mjs';
 
+const BOOLEAN_FLAGS = new Set(['--json', '--no-smt', '--no-worktrees']);
+
 function parseCliArgs(argv) {
   const positionals = [];
-  const flags = {};
+  const flags = Object.create(null);
   for (let i = 0; i < argv.length; i++) {
     const tok = argv[i];
     if (tok.startsWith('--')) {
       const eq = tok.indexOf('=');
       if (eq !== -1) {
         flags[tok.slice(2, eq)] = tok.slice(eq + 1);
-      } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+      } else if (!BOOLEAN_FLAGS.has(tok) && i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
         flags[tok.slice(2)] = argv[++i];
       } else {
         flags[tok.slice(2)] = true;
@@ -50,44 +57,65 @@ function parseCliArgs(argv) {
   return { cmd: positionals[0] || 'help', args: positionals.slice(1), flags };
 }
 
-async function main() {
-  const { cmd, args, flags } = parseCliArgs(process.argv.slice(2));
+/** Runs one CLI command; returns the process exit code. */
+export async function runCruxCli(argv = process.argv.slice(2), io = console) {
+  const { cmd, args, flags } = parseCliArgs(argv);
 
   if (cmd === 'mcp') {
     startCruxMcpStdioServer();
-    return;
+    return 0;
   }
 
   if (cmd === 'crux') {
     const intent = args.join(' ') || flags.intent || 'Customers can receive a refund within 30 days.';
     const t0 = performance.now();
-    const session = await startCruxSession({ intent });
-    let snap = session.getStateSnapshot();
+    const found = await discoverRepoCruxesForIntent({
+      intent,
+      repoDir: flags.repo || process.cwd(),
+      fnName: flags.fn || null,
+      startSessionFn: startCruxSession,
+    });
     const elapsedMs = Math.round((performance.now() - t0) * 10) / 10;
 
     if (!flags.choose) {
-      console.log(
+      io.log(
         JSON.stringify(
           {
-            command: 'islx-crux crux',
+            command: 'islx crux',
             elapsedMs,
-            intent: snap.intent,
-            prunedUnsafeCandidates: snap.prunedUnsafeCandidates.map((p) => ({
-              id: p.id,
-              reasonCode: p.reasonCode,
-              witness: p.violation.witnessInputs,
+            intent,
+            source: found.source,
+            warning: found.warning,
+            repoRoot: found.repoRoot,
+            matchedFunctions: found.matches.map((m) => ({
+              itemId: m.itemId,
+              matchedTerms: m.matchedTerms,
+              question: m.questionTitle,
+              entropyBits: m.snapshot.entropyBits,
+              prunedUnsafeCandidates: m.snapshot.prunedUnsafeCandidates.map((p) => ({
+                id: p.id,
+                reasonCode: p.reasonCode,
+                witness: p.violation.witnessInputs,
+              })),
+              completenessBoundary: m.snapshot.completenessBoundary,
             })),
-            entropyBits: snap.entropyBits,
-            completenessBoundary: snap.completenessBoundary,
-            cruxes: snap.cruxes.slice(0, 3),
+            skipped: found.skipped,
+            cruxes: found.cruxes,
           },
           null,
           2,
         ),
       );
-      return;
+      return 0;
     }
 
+    if (found.matches.length !== 1) {
+      throw new Error(
+        `--choose needs exactly one target function, but ${found.matches.length} matched (${found.matches.map((m) => m.itemId).join(', ')}). Narrow it with --fn <name>.`,
+      );
+    }
+    const { session } = found.matches[0];
+    let snap = session.getStateSnapshot();
     const choices = String(flags.choose)
       .split(',')
       .map((s) => s.trim())
@@ -102,7 +130,7 @@ async function main() {
       outDir: flags.out || null,
       lowerIslxTargets: flags.standalone !== true,
     });
-    console.log(
+    io.log(
       JSON.stringify(
         {
           converged: true,
@@ -116,13 +144,13 @@ async function main() {
         2,
       ),
     );
-    return;
+    return 0;
   }
 
   if (cmd === 'scan') {
     const repoDir = args[0] || process.cwd();
     const report = await scanTypeScriptRepo(repoDir, { startSessionFn: startCruxSession });
-    console.log(
+    io.log(
       JSON.stringify(
         {
           repoRoot: report.repoRoot,
@@ -147,7 +175,7 @@ async function main() {
         2,
       ),
     );
-    return;
+    return 0;
   }
 
   if (cmd === 'xray') {
@@ -163,7 +191,7 @@ async function main() {
       draftCode,
     });
     const elapsedMs = Math.round((performance.now() - t0) * 10) / 10;
-    console.log(
+    io.log(
       JSON.stringify(
         {
           command: 'islx-crux xray',
@@ -180,7 +208,7 @@ async function main() {
         2,
       ),
     );
-    return;
+    return 0;
   }
 
   if (cmd === 'inductive-demo') {
@@ -240,7 +268,7 @@ async function main() {
     ]);
 
     const elapsedMs = Math.round((performance.now() - t0) * 10) / 10;
-    console.log(
+    io.log(
       JSON.stringify(
         {
           command: 'islx-crux inductive-demo',
@@ -253,43 +281,49 @@ async function main() {
         2,
       ),
     );
-    if (!conservedProof.ok || leakyCheck.ok || !bisimulationProof.ok) {
-      process.exitCode = 1;
-    }
-    return;
+    return !conservedProof.ok || leakyCheck.ok || !bisimulationProof.ok ? 1 : 0;
   }
 
   if (cmd === 'pr') {
     const baseFile = resolve(flags.base);
     const headFile = resolve(flags.head);
     const locks = flags.lock ? [JSON.parse(readFileSync(resolve(flags.lock), 'utf8'))] : [];
+    // Same key on both sides: this compares two versions of one file, not a delete plus an add.
     const receipt = await generatePostDiffPrReceipt({
       prTitle: flags.title || 'CLI PR Verification',
-      baseFiles: { [flags.base]: readFileSync(baseFile, 'utf8') },
+      baseFiles: { [flags.head]: readFileSync(baseFile, 'utf8') },
       headFiles: { [flags.head]: readFileSync(headFile, 'utf8') },
       cruxLocks: locks,
+      allowedAuthorityAdditions: flags.allow ? String(flags.allow).split(',') : [],
       approvedBy: flags['approve-by'] || null,
       vicRegistryDir: flags['vic-registry'] || null,
     });
-    console.log(receipt.markdownSummary);
-    if (receipt.verdict === 'NO_SHIP') process.exitCode = 1;
-    return;
+    io.log(receipt.markdownSummary);
+    return receipt.verdict === 'NO_SHIP' ? 1 : 0;
   }
 
   if (cmd === 'git-pr') {
     const repoRoot = flags.repo || process.cwd();
-    const baseRef = args[0] || flags.base || 'main';
+    if (args.length > 2 || flags.repo === true || flags.base === true || flags.head === true) {
+      throw new Error('Usage: islx pr [base] [head] [--repo dir] [--json]');
+    }
+    const explicitBase = args[0] || flags.base;
+    const baseRef = explicitBase || findDefaultGitReviewBase(repoRoot);
     const headRef = args[1] || flags.head || 'HEAD';
+    const runSmt = !flags['no-smt'];
     const receipt = await generateGitBranchPrReceipt({
       repoRoot,
       baseRef,
       headRef,
       approvedBy: flags['approve-by'] || null,
+      allowedAuthorityAdditions: flags.allow ? String(flags.allow).split(',') : [],
       vicRegistryDir: flags['vic-registry'] || null,
+      concurrentRefs: runSmt && !flags['no-worktrees'] ? listConcurrentWorktreeBranches(repoRoot, [headRef, baseRef]) : [],
+      useMergeBase: !explicitBase,
+      runSmt,
     });
-    console.log(receipt.markdownSummary);
-    if (receipt.verdict === 'NO_SHIP') process.exitCode = 1;
-    return;
+    io.log(flags.json ? JSON.stringify(receipt, null, 2) : receipt.markdownSummary);
+    return receipt.verdict === 'SHIP' ? 0 : 1;
   }
 
   if (cmd === 'git-merge-guard') {
@@ -302,9 +336,8 @@ async function main() {
       branchB,
       invariantViolationSmt: flags.violation || '(< $final 0)',
     });
-    console.log(JSON.stringify(report, null, 2));
-    if (!report.mergeAllowed) process.exitCode = 1;
-    return;
+    io.log(JSON.stringify(report, null, 2));
+    return report.mergeAllowed ? 0 : 1;
   }
 
   if (cmd === 'install-hooks') {
@@ -313,15 +346,14 @@ async function main() {
       baseBranch: flags.base || 'main',
       force: Boolean(flags.force),
     });
-    console.log(JSON.stringify(res, null, 2));
-    return;
+    io.log(JSON.stringify(res, null, 2));
+    return 0;
   }
 
   if (cmd === 'benchmark') {
     const report = await runCruxBenchmarkSuite();
-    console.log(JSON.stringify(report, null, 2));
-    if (report.passedTasks !== report.totalTasks) process.exitCode = 1;
-    return;
+    io.log(JSON.stringify(report, null, 2));
+    return report.passedTasks === report.totalTasks ? 0 : 1;
   }
 
   if (cmd === 'studio') {
@@ -330,27 +362,36 @@ async function main() {
       port,
       repoDir: flags.repo || null,
     });
-    console.log(`Crux Studio listening at ${started.url}`);
-    return;
+    io.log(`Crux Studio listening at ${started.url}`);
+    return 0;
   }
 
-  console.log(
+  io.log(
     [
       'Post-Diff PR & Crux Engine (@ship-gate/crux-engine)',
       '',
       'Usage:',
-      '  islx-crux crux "<prompt>"                        Surface concrete scenario disagreements in <1s',
+      '  islx-crux crux "<prompt>" [--repo D] [--fn N]   Scenario disagreements for the repo functions the prompt is about',
       '  islx-crux scan <repo-dir>                        Scan standalone TypeScript/JS repo for open cruxes',
       '  islx-crux xray <file>                            X-Ray a single TypeScript file for silent policy decisions',
       '  islx-crux inductive-demo                         Run unbounded k -> infinity symbolic induction demo',
       '  islx-crux pr --base <f1> --head <f2> [--lock L]  Generate signed Behavioral + Authority PR Receipt',
+      '  islx-crux git-pr [base] [head] [--json]         Review a Git range and replay behavior changes',
       '  islx-crux studio [--port 4180] [--repo <dir>]    Launch interactive Crux Studio dashboard',
       '  islx-crux mcp                                    Start JSON-RPC 2.0 MCP server over stdio',
     ].join('\n'),
   );
+  return 0;
 }
 
-main().catch((err) => {
-  console.error(err?.message || err);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  runCruxCli().then(
+    (code) => {
+      if (code) process.exitCode = code;
+    },
+    (err) => {
+      console.error(err?.message || err);
+      process.exitCode = 1;
+    },
+  );
+}

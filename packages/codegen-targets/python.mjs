@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import * as kernelModule from '../kernel/index.mjs';
 
-export const PYTHON_BIN = '/opt/homebrew/bin/python3';
+// First interpreter that exists, else `python3` on PATH. An absolute path keeps the
+// Seatbelt exec allow-rule exact and works for processes started without a login PATH.
+export const PYTHON_BIN =
+  ['/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3'].find((p) => existsSync(p)) ?? 'python3';
 
 function resolveLinkedProgramIr(programIr, options = {}) {
   if (!programIr || programIr.kind !== 'Program') {
