@@ -1,6 +1,6 @@
 # `@islx/cli` — Executable Intent Specification Language, Deterministic Compiler & MCP Verification Layer
 
-> **Version:** `3.0.3` (Open-Core Release) · **License:** `(Apache-2.0 AND Elastic-2.0)` (see [`LICENSE`](LICENSE) & [`TRADEMARK.md`](TRADEMARK.md))
+> **Version:** `3.0.4` (Open-Core Release) · **License:** `(Apache-2.0 AND Elastic-2.0)` (see [`LICENSE`](LICENSE) & [`TRADEMARK.md`](TRADEMARK.md))
 > **npm:** [`@islx/cli`](https://www.npmjs.com/package/@islx/cli) & [`@islx/mcp`](https://www.npmjs.com/package/@islx/mcp) · **Runtime:** Node.js `>=20.20.2` ESM · **Dependencies:** `0` (`"dependencies": {}`)
 > **Live Monograph:** **[https://islx.dev](https://islx.dev)** · **Browser Playground:** **[https://islx.dev/play](https://islx.dev/play)**
 

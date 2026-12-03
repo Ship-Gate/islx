@@ -238,9 +238,10 @@ export const ESCROW_SETTLEMENT_V2_ISLX = ESCROW_SETTLEMENT_V1_ISLX
   .replaceAll('input.feeBps <= 1000', 'input.feeBps <= 500')
   .replace('bps > 1000n', 'bps > 500n');
 
-function openMcpSession() {
+function openMcpSession({ workspaceRoot = REPO_ROOT } = {}) {
   const proc = spawn(process.execPath, [join(REPO_ROOT, 'packages/mcp/server.mjs')], {
-    cwd: REPO_ROOT,
+    cwd: workspaceRoot,
+    env: { ...process.env, ISLX_MCP_ROOT: workspaceRoot },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   let buf = '';
@@ -334,7 +335,7 @@ export async function executeEscrowMigrationThroughMcp({
   writeFileSync(v1SpecPath, v1Text, 'utf8');
   writeFileSync(v2SpecPath, v2Text, 'utf8');
 
-  const mcp = openMcpSession();
+  const mcp = openMcpSession({ workspaceRoot: absDir });
   try {
     await mcp.rpc('initialize', {
       protocolVersion: '2025-03-26',

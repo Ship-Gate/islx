@@ -2,6 +2,10 @@
 
 All notable milestones, security remediations, and evidence updates are tracked here with links to their frozen SHA-256 manifests.
 
+## `3.0.4` — Migration Pipeline MCP Confinement & Security Contact Sync (`2026-12-02`)
+- **Migration pipeline workspace scoping:** `executeEscrowMigrationThroughMcp` scopes spawned `islx-mcp` sessions to `ISLX_MCP_ROOT = migrationDir` (`cwd: migrationDir`), fixing `PATH_OUTSIDE_WORKSPACE` when migrating external or temporary directories under `3.0.3` workspace confinement.
+- **Security contact synchronized in published packages:** Includes updated `SECURITY.md` (`founder@islx.dev`) in both `@islx/cli` and GitHub Release tarballs.
+
 ## `3.0.3` — Consistent Release Assets, Portable & Confined MCP (`2026-12-02`)
 - **MCP file access confined:** MCP tools read only files inside the workspace root (the server's working directory, or `ISLX_MCP_ROOT`) and the package's bundled examples; symlinks are resolved before the check.
 - **Challenger counts implementation contracts:** exported functions' `ensures` clauses count as behavioral contracts, so the `islx init` starter passes `islx challenge` (`ensures true` still does not count).

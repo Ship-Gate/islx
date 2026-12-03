@@ -1,4 +1,4 @@
-# ISLX Open-Core Installation & Usage Guide (`v3.0.3`)
+# ISLX Open-Core Installation & Usage Guide (`v3.0.4`)
 
 > **Licensing:** Core language, compiler, target generators, CLI, MCP server, and VS Code/LSP extension are open-source under **`Apache-2.0`**. Advanced legacy absorption (`absorb`), Dual-SMT (`prover-smt`), CEGIS repair, and `crux-engine` modules are source-available under **`Elastic-2.0`** (free for local, CI, and internal company use; see [`LICENSE`](../LICENSE) and [`TRADEMARK.md`](../TRADEMARK.md)).
 
@@ -30,7 +30,7 @@ Optional host toolchains invoked via child processes when running unbounded proo
 
 ### 2.1 Install the Editor Extension (`VS Code`, `Cursor`, `Antigravity`)
 
-Download `islx-language-2.1.0.vsix` from the [`v3.0.3` GitHub Release](https://github.com/Ship-Gate/islx/releases/tag/v3.0.3) (or build from source via `node editors/vscode-islx/build-vsix.mjs`):
+Download `islx-language-2.1.0.vsix` from the [`v3.0.4` GitHub Release](https://github.com/Ship-Gate/islx/releases/tag/v3.0.4) (or build from source via `node editors/vscode-islx/build-vsix.mjs`):
 
 ```bash
 cursor --install-extension islx-language-2.1.0.vsix
@@ -71,7 +71,7 @@ jobs:
         with:
           node-version: "20"
       - name: Install ISLX Open-Core CLI
-        run: npm install -g @islx/cli@3.0.3
+        run: npm install -g @islx/cli@3.0.4
       - name: Run ISLX Behavioral & Safety Gate
         run: |
           islx gate \
