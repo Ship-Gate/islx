@@ -16,7 +16,10 @@ permissions:
 
 jobs:
   publish:
-    if: "!github.event.repository.private && github.repository == 'Ship-Gate/islx'"
+    if: >-
+      ${{ !github.event.repository.private && github.repository == 'Ship-Gate/islx' &&
+           (github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v'))) }}
     runs-on: ubuntu-latest
     steps:
       - name: Resolve and validate release tag
