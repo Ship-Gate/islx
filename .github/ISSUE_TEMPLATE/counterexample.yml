@@ -1,0 +1,35 @@
+name: Share a Bug or Counterexample ISLX Caught
+description: Found a subtle bug with islx prove, islx pr, or islx absorb? Share it with the community!
+title: "[Counterexample] "
+labels: ["counterexample"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We love seeing real bugs caught before production — off-by-one shifts, integer overflows, missing auth checks, or silent upgrade breaks.
+  - type: dropdown
+    id: command
+    attributes:
+      label: Which command caught it?
+      options:
+        - islx prove
+        - islx pr
+        - islx absorb
+        - islx evm --upgrade
+        - "@islx/mcp (coding agent)"
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Minimal code or contract snippet (sanitized)
+      placeholder: Paste a sanitized snippet (no private keys or proprietary secrets)
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: ISLX output / counterexample
+      render: console
+    validations:
+      required: true

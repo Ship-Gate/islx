@@ -1,0 +1,17 @@
+name: Feature or Integration Request
+description: Suggest a new target language, MCP tool, editor integration, or CLI improvement.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed workflow or UX
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a Question or Show What You Built (Discussions)
+    url: https://github.com/Ship-Gate/islx/discussions
+    about: Ask how to adopt ISLX in your repo, share workflows, or discuss ideas.
+  - name: Try ISLX in Your Browser (Zero-Install Playground)
+    url: https://islx.dev/play
+    about: Test .islx specs and scan legacy code without installing anything.
